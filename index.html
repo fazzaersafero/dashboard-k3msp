@@ -194,6 +194,19 @@ p.lead{color:var(--mut);margin:0;max-width:68ch;font-size:14px}
   padding-bottom:10px;
   border-bottom:1px solid var(--bd);
 }
+.chart-bar{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  margin-bottom:10px;
+  padding-bottom:8px;
+  border-bottom:1px solid var(--bd);
+}
+.chart-bar b{
+  font-size:13.5px;
+  line-height:1.3;
+}
 
 /* Badges & Pills */
 .pill{
@@ -246,8 +259,22 @@ p.lead{color:var(--mut);margin:0;max-width:68ch;font-size:14px}
   transition:all .15s ease;
 }
 .btn:hover{border-color:var(--ac);color:var(--ac)}
+.btn:disabled{opacity:.6;cursor:wait}
 .btn.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
 .btn.pri:hover{opacity:.92;color:#fff}
+.btn.btn-sm{
+  padding:4px 10px;
+  font-size:12px;
+  border-radius:7px;
+  background:var(--bg);
+  white-space:nowrap;
+  flex-shrink:0;
+}
+.btn.btn-sm:hover{
+  background:var(--ac-soft);
+  border-color:var(--ac);
+  color:var(--ac);
+}
 
 /* KPI Cards */
 .kpi{position:relative;overflow:hidden}
@@ -446,7 +473,7 @@ footer{
     <div class="page-head">
       <div>
         <h1>Pemodelan Pertumbuhan & Produksi Kedelai</h1>
-        <p class="lead">Simulasi terkalibrasi dinamika biomassa polong harian berbasis neraca air tanah, akumulasi <i>thermal unit</i>, dan efisiensi pemanfaatan radiasi (RUE).</p>
+        <p class="lead">Simulasi biomassa polong kedelai berbasis neraca air tanah, akumulasi <i>thermal unit</i>, dan efisiensi pemanfaatan radiasi (RUE).</p>
       </div>
       <div class="seg" id="home-rt"></div>
     </div>
@@ -459,9 +486,9 @@ footer{
       <div class="card">
         <div class="card-hd">
           <div>
-            <span class="pill pod">Fokus Hasil Utama</span>
+            <span class="pill plant">Hasil Utama</span>
             <h2 style="margin:6px 0 2px">Dinamika Pertumbuhan Biomassa Polong</h2>
-            <small style="color:var(--mut)">Akumulasi bobot kering polong (ton BK/ha) dan laju pengisian harian sejak tanam hingga masak fisiologis</small>
+            <small style="color:var(--mut)">Akumulasi bobot kering polong (ton BK/ha) dan laju harian sejak tanam hingga masak fisiologis</small>
           </div>
         </div>
         <div class="cv-lg"><canvas id="c-home-pod"></canvas></div>
@@ -472,8 +499,8 @@ footer{
         <div class="card-hd">
           <div>
             <span class="pill env">Input Simulasi Tanam</span>
-            <h2 style="margin:6px 0 2px">Parameter Lingkungan Aktif</h2>
-            <small style="color:var(--mut)">Nilai kondisi lokasi, tanah, dan hidrologi yang sedang diterapkan pada model</small>
+            <h2 style="margin:6px 0 2px">Parameter Lingkungan</h2>
+            <small style="color:var(--mut)">Nilai kondisi lokasi, tanah, dan hidrologi yang diterapkan pada model</small>
           </div>
           <button class="btn" data-go="simulasi">Ubah →</button>
         </div>
@@ -498,11 +525,11 @@ footer{
     <div class="page-head">
       <div>
         <h1>Simulasi Tanam</h1>
-        <p class="lead">Eksplorasi simulasi pertumbuhan kedelai di berbagai wilayah dengan mengatur parameter fisiologi tanaman dan parameter lingkungan lahan secara terpisah. Perubahan langsung memperbarui Beranda dan Hasil Simulasi.</p>
+        <p class="lead">Simulasi pertumbuhan kedelai di berbagai wilayah dengan mengatur parameter fisiologi tanaman dan parameter lingkungan lahan.</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <input id="sim-name" type="text" placeholder="Nama wilayah simulasi" title="Nama wilayah / skenario simulasi">
-        <button class="btn" id="rs">Reset Default</button>
+        <button class="btn" id="rs">Reset</button>
         <button class="btn pri" data-go="hasil">Lihat Hasil Simulasi →</button>
       </div>
     </div>
@@ -511,20 +538,20 @@ footer{
     <div class="grid g4" id="sim-quick-kpi" style="margin-bottom:16px"></div>
 
     <div class="grid sim-split">
-      <!-- Kolom Kiri: Parameter & Ketetapan Tanaman -->
+      <!-- Kolom Kiri: Parameter Tanaman -->
       <div class="card">
         <div class="card-hd">
           <div>
             <span class="pill plant">Komponen Biologis</span>
             <h2 style="margin:6px 0 2px">Parameter & Ketetapan Tanaman</h2>
-            <small style="color:var(--mut)">Karakteristik fisiologi kanopi, respirasi, dan konstanta fenologi kedelai terkalibrasi</small>
+            <small style="color:var(--mut)">Karakteristik fisiologi kanopi, respirasi, dan fenologi kedelai</small>
           </div>
         </div>
 
-        <div class="sec-lbl">Parameter Fisiologi & Kanopi (Dapat Disesuaikan)</div>
+        <div class="sec-lbl">Parameter Fisiologi & Kanopi</div>
         <div class="pr" id="pp-plant"></div>
 
-        <div class="sec-lbl" style="margin-top:18px">Ketetapan Tanaman (Konstanta Fenologi, Kc & Partisi Organ)</div>
+        <div class="sec-lbl" style="margin-top:18px">Konstanta Fenologi, Kc & Partisi Organ</div>
         <div id="fx"></div>
       </div>
 
@@ -538,7 +565,7 @@ footer{
           </div>
         </div>
 
-        <div class="sec-lbl">Waktu Tanam & Geografi Stasiun</div>
+        <div class="sec-lbl">Waktu Tanam & Geografi</div>
         <div class="pr" id="pp-env-geo"></div>
 
         <div class="sec-lbl" style="margin-top:18px">Karakteristik Tanah & Hidrologi Lahan</div>
@@ -551,11 +578,12 @@ footer{
   <section class="view" id="v-hasil">
     <div class="page-head">
       <div>
-        <h1>Hasil Simulasi Lengkap</h1>
-        <p class="lead">Seluruh grafik keluaran dinamika pertumbuhan tanaman, neraca air tanah, evapotranspirasi, dan perkembangan <i>thermal unit</i>.</p>
+        <h1>Hasil Simulasi</h1>
+        <p class="lead">Seluruh grafik output dinamika pertumbuhan tanaman, neraca air tanah, evapotranspirasi, dan perkembangan <i>thermal unit</i>.</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <div class="seg" id="res-rt"></div>
+        <button class="btn" id="dl-all" type="button" title="Unduh seluruh 7 grafik dalam format PNG">⬇ Unduh Seluruh Grafik</button>
         <button class="btn" data-go="simulasi">← Atur Parameter</button>
       </div>
     </div>
@@ -583,7 +611,7 @@ footer{
         </table>
       </div>
       <p style="margin:10px 0;color:var(--mut);font-size:13.5px">
-        Baris 1 berisi nama kolom (huruf besar/kecil dan urutan bebas). Tanggal berurutan dan cukup panjang hingga HST akhir kedelai (sekitar 75–100 hari setelah tanam). Kolom <b>lama penyinaran</b> dipakai sebagai radiasi Rs (MJ/m²/hari). Satuan: RH %, suhu °C, CH mm. CSV boleh dipisah koma atau titik koma. Sel kosong otomatis diisi rerata (CH diisi 0).
+        Baris 1 berisi nama kolom (huruf besar/kecil dan urutan bebas). Tanggal berurutan dan cukup sampai HST akhir kedelai sekitar 75–100 hari setelah tanam. Kolom lama penyinaran dipakai sebagai radiasi Rs (MJ/m²/hari). Satuan: <b>RH %</b>, <b>suhu °C</b>, <b>CH mm</b>. Sel kosong otomatis diisi rerata & CH diisi 0.
       </p>
       <input type="file" id="fu" accept=".xlsx,.xls,.csv">
     </div>
@@ -1072,7 +1100,263 @@ function updateSimQuick(){
     kpi('LAI Maks & Stres Air',f(k.laiMax)+' / '+f(k.wdf),'LAI puncak / rerata WDF');
 }
 
-/* ===== 3. RENDER HASIL SIMULASI (SELURUH GRAFIK) ===== */
+/* ===== 3. DEFINISI GRAFIK HASIL & EKSPOR PNG FORMAL ===== */
+function getHasilCharts(o,r){
+  const H=o.HST,c=col(r),TU=o.TU_tahap;
+  const formalPrimary=r==='KRW'?'#c2610c':r==='BWI'?'#155e95':'#5b21b6';
+  const mo=Array(12).fill(0);
+  const stMs=Date.parse(D[r].start);
+  D[r].ch.forEach((x,i)=>mo[new Date(stMs+i*864e5).getUTCMonth()]+=x);
+  const totalChYear=mo.reduce((a,b)=>a+b,0);
+
+  return{
+    a:{
+      uiTitle:'1. Biomassa Setiap Organ Tanaman',
+      formalTitle:'Dinamika Biomassa Setiap Organ Tanaman Kedelai',
+      fileSlug:'1_Biomassa_Organ_Tanaman',
+      labels:H,
+      uiX:'HST',
+      uiY:'ton BK/ha',
+      formalX:'Hari Setelah Tanam (HST)',
+      formalY:'Biomassa Kering (ton BK/ha)',
+      uiDatasets:[
+        ['Polong','polong','#d97706'],
+        ['Daun','daun','#2e8b57'],
+        ['Batang','batang','#8a6d3b'],
+        ['Akar','akar','#7c4dff'],
+        ['Total','total','#4b5563']
+      ].map(([l,k,clr])=>({label:l,data:o[k],borderColor:clr})),
+      formalDatasets:[
+        ['Polong','polong','#c2610c'],
+        ['Daun','daun','#15803d'],
+        ['Batang','batang','#78350f'],
+        ['Akar','akar','#6d28d9'],
+        ['Total Biomassa','total','#111827']
+      ].map(([l,k,clr])=>({label:l,data:o[k],borderColor:clr,borderWidth:3.2}))
+    },
+    b:{
+      uiTitle:'2. Indeks Luas Daun (LAI)',
+      formalTitle:'Perkembangan Indeks Luas Daun (LAI) Tanaman Kedelai',
+      fileSlug:'2_Indeks_Luas_Daun_LAI',
+      labels:H,
+      uiX:'HST',
+      uiY:'m²/m²',
+      formalX:'Hari Setelah Tanam (HST)',
+      formalY:'Indeks Luas Daun (m²/m²)',
+      uiDatasets:[{label:'LAI (m²/m²)',data:o.lai,borderColor:c,backgroundColor:c+'1a',fill:true}],
+      formalDatasets:[{label:'Indeks Luas Daun (LAI)',data:o.lai,borderColor:formalPrimary,backgroundColor:formalPrimary+'18',fill:true,borderWidth:3.2}]
+    },
+    c:{
+      uiTitle:'3. Dinamika Kadar Air Tanah (KAT)',
+      formalTitle:'Dinamika Kadar Air Tanah (KAT) Zona Perakaran',
+      fileSlug:'3_Kadar_Air_Tanah_KAT',
+      labels:H,
+      uiX:'HST',
+      uiY:'m³/m³',
+      formalX:'Hari Setelah Tanam (HST)',
+      formalY:'Kadar Air Tanah Volumetrik (m³/m³)',
+      uiDatasets:[
+        {label:'KAT',data:o.kat,borderColor:c},
+        {label:'KL (Kapasitas Lapang)',data:H.map(()=>ST[r].KL),borderDash:[5,4],borderColor:'#1b6ca8',borderWidth:1.4},
+        {label:'TLP (Titik Layu)',data:H.map(()=>ST[r].TLP),borderDash:[5,4],borderColor:'#c0392b',borderWidth:1.4}
+      ],
+      formalDatasets:[
+        {label:'Kadar Air Tanah (KAT)',data:o.kat,borderColor:formalPrimary,borderWidth:3.2},
+        {label:'Kapasitas Lapang (KL)',data:H.map(()=>ST[r].KL),borderDash:[8,6],borderColor:'#1d4ed8',borderWidth:2.2},
+        {label:'Titik Layu Permanen (TLP)',data:H.map(()=>ST[r].TLP),borderDash:[8,6],borderColor:'#b91c1c',borderWidth:2.2}
+      ]
+    },
+    d:{
+      uiTitle:'4. Evapotranspirasi Harian (ETo, ETc, ETa)',
+      formalTitle:'Dinamika Evapotranspirasi Harian (ETo, ETc, dan ETa)',
+      fileSlug:'4_Evapotranspirasi_Harian',
+      labels:H,
+      uiX:'HST',
+      uiY:'mm/hari',
+      formalX:'Hari Setelah Tanam (HST)',
+      formalY:'Laju Evapotranspirasi (mm/hari)',
+      uiDatasets:[
+        {label:'ETo (Referensi)',data:o.ETo,borderColor:'#6b7280'},
+        {label:'ETc (Tanaman)',data:o.etc,borderColor:'#d97706'},
+        {label:'ETa (Aktual)',data:o.ETa,borderColor:'#1b6ca8'}
+      ],
+      formalDatasets:[
+        {label:'ETo (Evapotranspirasi Referensi)',data:o.ETo,borderColor:'#4b5563',borderWidth:2.8},
+        {label:'ETc (Evapotranspirasi Tanaman)',data:o.etc,borderColor:'#c2610c',borderWidth:2.8},
+        {label:'ETa (Evapotranspirasi Aktual)',data:o.ETa,borderColor:'#1d4ed8',borderWidth:2.8}
+      ]
+    },
+    e:{
+      uiTitle:'5. Faktor Stres Air (WDF) & Curah Hujan Harian',
+      formalTitle:'Dinamika Faktor Stres Air (WDF) dan Curah Hujan Harian',
+      fileSlug:'5_Faktor_Stres_Air_WDF',
+      labels:H,
+      uiX:'HST',
+      uiY:'WDF (0–1)',
+      formalX:'Hari Setelah Tanam (HST)',
+      formalY:'Faktor Stres Air / WDF (0–1)',
+      y1:{position:'right',beginAtZero:true,grid:{drawOnChartArea:false},title:{display:true,text:'CH (mm)'}},
+      formalY1:'Curah Hujan Harian (mm/hari)',
+      uiDatasets:[
+        {label:'WDF (Faktor Stres Air)',data:o.wdf,borderColor:c,yAxisID:'y'},
+        {label:'Curah Hujan (mm)',data:o.ch,type:'bar',backgroundColor:'#1b6ca877',borderWidth:0,yAxisID:'y1'}
+      ],
+      formalDatasets:[
+        {label:'Faktor Stres Air (WDF)',data:o.wdf,borderColor:formalPrimary,borderWidth:3.2,yAxisID:'y'},
+        {label:'Curah Hujan (mm/hari)',data:o.ch,type:'bar',backgroundColor:'#2563eb66',borderColor:'#1d4ed8',borderWidth:1,yAxisID:'y1'}
+      ]
+    },
+    f:{
+      uiTitle:'6. Akumulasi Thermal Unit & Ambang 8 Fase',
+      formalTitle:'Akumulasi Thermal Unit dan Ambang Fase Fenologi Kedelai',
+      fileSlug:'6_Akumulasi_Thermal_Unit',
+      labels:H,
+      uiX:'HST',
+      uiY:'°C·hari',
+      formalX:'Hari Setelah Tanam (HST)',
+      formalY:'Thermal Unit Kumulatif (°C·hari)',
+      legendFilter:l=>Boolean(l.text),
+      uiDatasets:[
+        {label:'TU Kumulatif',data:o.TU,borderColor:c},
+        ...TU.map((u,i)=>({label:i?'':'Ambang Fase Fenologi',data:H.map(()=>u),borderColor:'#c0392b66',borderWidth:1,borderDash:[4,4]}))
+      ],
+      formalDatasets:[
+        {label:'Thermal Unit Kumulatif',data:o.TU,borderColor:formalPrimary,borderWidth:3.2},
+        ...TU.map((u,i)=>({label:i?'':'Ambang Batas Fase Fenologi (Fase 1–8)',data:H.map(()=>u),borderColor:'#b91c1c99',borderWidth:1.6,borderDash:[6,5]}))
+      ]
+    },
+    g:{
+      uiTitle:'7. Distribusi Curah Hujan Bulanan Wilayah',
+      formalTitle:'Distribusi Curah Hujan Bulanan Wilayah',
+      formalSubtitle:`Wilayah: ${RG[r].n}  |  Total Curah Hujan Tahunan: ${f(totalChYear,0)} mm`,
+      fileSlug:'7_Curah_Hujan_Bulanan',
+      type:'bar',
+      labels:['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'],
+      uiX:'Bulan',
+      uiY:'mm/bulan',
+      formalX:'Bulan',
+      formalY:'Curah Hujan Bulanan (mm/bulan)',
+      uiDatasets:[{label:'Curah Hujan Bulanan ('+RG[r].n+')',data:mo,backgroundColor:c+'cc',borderRadius:5}],
+      formalDatasets:[{label:'Curah Hujan Bulanan ('+RG[r].n+')',data:mo,backgroundColor:formalPrimary+'d9',borderColor:formalPrimary,borderWidth:1.5,borderRadius:4}]
+    }
+  };
+}
+
+function exportChartPNG(key){
+  const o=run(reg);
+  if(o.err) return;
+  const specs=getHasilCharts(o,reg);
+  const spec=specs[key];
+  if(!spec) return;
+
+  const canvas=document.createElement('canvas');
+  canvas.width=1600;
+  canvas.height=960;
+  const ctx=canvas.getContext('2d');
+
+  const subtitle=spec.formalSubtitle||`Wilayah: ${RG[reg].n}  |  Tanam: ${dt(o.kp.tanam)}  |  Panen: ${dt(o.kp.panen)} (${o.kp.hari} HST)`;
+  const showLegend=spec.formalDatasets.length>1;
+
+  const whiteBgPlugin={
+    id:'formalWhiteBg',
+    beforeDraw(chart){
+      const{ctx:c2,width:w,height:h}=chart;
+      c2.save();
+      c2.fillStyle='#ffffff';
+      c2.fillRect(0,0,w,h);
+      c2.strokeStyle='#d1d5db';
+      c2.lineWidth=2;
+      c2.strokeRect(1,1,w-2,h-2);
+      c2.restore();
+    }
+  };
+
+  const scales={
+    x:{
+      grid:{color:'#e5e7eb',lineWidth:1},
+      border:{display:true,color:'#111827',width:2},
+      ticks:{color:'#111827',font:{family:'"Helvetica Neue", Arial, sans-serif',size:17},maxTicksLimit:14,padding:8},
+      title:{display:true,text:spec.formalX,color:'#111827',font:{family:'"Helvetica Neue", Arial, sans-serif',size:20,weight:'bold'},padding:{top:10}}
+    },
+    y:{
+      beginAtZero:true,
+      grid:{color:'#e5e7eb',lineWidth:1},
+      border:{display:true,color:'#111827',width:2},
+      ticks:{color:'#111827',font:{family:'"Helvetica Neue", Arial, sans-serif',size:17},padding:8},
+      title:{display:true,text:spec.formalY,color:'#111827',font:{family:'"Helvetica Neue", Arial, sans-serif',size:20,weight:'bold'},padding:{bottom:10}}
+    }
+  };
+
+  if(spec.y1){
+    scales.y1={
+      position:'right',
+      beginAtZero:true,
+      grid:{drawOnChartArea:false},
+      border:{display:true,color:'#111827',width:2},
+      ticks:{color:'#111827',font:{family:'"Helvetica Neue", Arial, sans-serif',size:17},padding:8},
+      title:{display:true,text:spec.formalY1,color:'#111827',font:{family:'"Helvetica Neue", Arial, sans-serif',size:20,weight:'bold'},padding:{bottom:10}}
+    };
+  }
+
+  const tmpChart=new Chart(ctx,{
+    type:spec.type||'line',
+    data:{
+      labels:spec.labels,
+      datasets:spec.formalDatasets.map(d=>({pointRadius:0,tension:.22,...d}))
+    },
+    plugins:[whiteBgPlugin],
+    options:{
+      responsive:false,
+      maintainAspectRatio:false,
+      devicePixelRatio:1,
+      animation:false,
+      layout:{padding:{top:32,right:44,bottom:32,left:36}},
+      plugins:{
+        title:{
+          display:true,
+          text:spec.formalTitle,
+          color:'#111827',
+          font:{family:'"Helvetica Neue", Arial, sans-serif',size:27,weight:'bold'},
+          padding:{top:0,bottom:6}
+        },
+        subtitle:{
+          display:true,
+          text:subtitle,
+          color:'#4b5563',
+          font:{family:'"Helvetica Neue", Arial, sans-serif',size:18.5,weight:'normal'},
+          padding:{top:0,bottom:18}
+        },
+        legend:{
+          display:showLegend,
+          position:'top',
+          labels:{
+            color:'#111827',
+            font:{family:'"Helvetica Neue", Arial, sans-serif',size:18,weight:'500'},
+            boxWidth:26,
+            boxHeight:3,
+            padding:20,
+            usePointStyle:false,
+            ...(spec.legendFilter?{filter:spec.legendFilter}:{})
+          }
+        }
+      },
+      scales
+    }
+  });
+
+  const safeReg=RG[reg].n.replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_|_$/g,'')||'Simulasi';
+  const a=document.createElement('a');
+  a.href=canvas.toDataURL('image/png');
+  a.download=`Grafik_${spec.fileSlug}_${safeReg}.png`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+
+  tmpChart.destroy();
+  canvas.remove();
+}
+
+/* ===== 4. RENDER HASIL SIMULASI (SELURUH GRAFIK) ===== */
 function hasil(){
   renderRegionSeg('res-rt');
   const o=run(reg);
@@ -1085,63 +1369,34 @@ function hasil(){
   $('he').innerHTML='';
   $('sk').innerHTML=fullKpis(o.kp);
 
-  const H=o.HST,c=col(reg),TU=o.TU_tahap;
-  $('sc').innerHTML=['a','b','c','d','e','f','g'].map(x=>`<div class="card"><div class="cv"><canvas id="s-${x}"></canvas></div></div>`).join('');
+  const specs=getHasilCharts(o,reg);
+  const keys=['a','b','c','d','e','f','g'];
+  $('sc').innerHTML=keys.map(x=>`
+    <div class="card">
+      <div class="chart-bar">
+        <b>${specs[x].uiTitle}</b>
+        <button class="btn btn-sm" data-dl="${x}" type="button" title="Unduh grafik dalam format PNG">⬇ Unduh</button>
+      </div>
+      <div class="cv"><canvas id="s-${x}"></canvas></div>
+    </div>
+  `).join('');
 
-  /* 1. Biomassa Setiap Organ */
-  ch('s-a',H,[
-    ['Polong','polong','#d97706'],
-    ['Daun','daun','#2e8b57'],
-    ['Batang','batang','#8a6d3b'],
-    ['Akar','akar','#7c4dff'],
-    ['Total','total','#4b5563']
-  ].map(([l,k,clr])=>({label:l,data:o[k],borderColor:clr})),{y:'ton BK/ha',t:'1. Biomassa Setiap Organ Tanaman'});
-
-  /* 2. Indeks Luas Daun (LAI) */
-  ch('s-b',H,[{label:'LAI (m²/m²)',data:o.lai,borderColor:c,backgroundColor:c+'1a',fill:true}],{y:'m²/m²',t:'2. Indeks Luas Daun (LAI)'});
-
-  /* 3. Kadar Air Tanah (KAT) */
-  ch('s-c',H,[
-    {label:'KAT',data:o.kat,borderColor:c},
-    {label:'KL (Kapasitas Lapang)',data:H.map(()=>ST[reg].KL),borderDash:[5,4],borderColor:'#1b6ca8',borderWidth:1.4},
-    {label:'TLP (Titik Layu)',data:H.map(()=>ST[reg].TLP),borderDash:[5,4],borderColor:'#c0392b',borderWidth:1.4}
-  ],{y:'m³/m³',t:'3. Dinamika Kadar Air Tanah (KAT)'});
-
-  /* 4. Evapotranspirasi Harian */
-  ch('s-d',H,[
-    {label:'ETo (Referensi)',data:o.ETo,borderColor:'#6b7280'},
-    {label:'ETc (Tanaman)',data:o.etc,borderColor:'#d97706'},
-    {label:'ETa (Aktual)',data:o.ETa,borderColor:'#1b6ca8'}
-  ],{y:'mm/hari',t:'4. Evapotranspirasi Harian (ETo, ETc, ETa)'});
-
-  /* 5. Faktor Stres Air (WDF) & Curah Hujan Harian */
-  ch('s-e',H,[
-    {label:'WDF (Faktor Stres Air)',data:o.wdf,borderColor:c,yAxisID:'y'},
-    {label:'Curah Hujan (mm)',data:o.ch,type:'bar',backgroundColor:'#1b6ca877',borderWidth:0,yAxisID:'y1'}
-  ],{
-    y:'WDF (0–1)',
-    t:'5. Faktor Stres Air (WDF) & Curah Hujan Harian',
-    y1:{position:'right',beginAtZero:true,grid:{drawOnChartArea:false},title:{display:true,text:'CH (mm)'}}
+  keys.forEach(x=>{
+    const sp=specs[x];
+    ch('s-'+x,sp.labels,sp.uiDatasets,{
+      type:sp.type,
+      x:sp.uiX,
+      y:sp.uiY,
+      ...(sp.y1?{y1:sp.y1}:{})
+    });
+    if(sp.legendFilter){
+      CHS['s-'+x].options.plugins.legend.labels.filter=sp.legendFilter;
+      CHS['s-'+x].update();
+    }
   });
-
-  /* 6. Akumulasi Thermal Unit */
-  ch('s-f',H,[
-    {label:'TU Kumulatif',data:o.TU,borderColor:c},
-    ...TU.map((u,i)=>({label:i?'':'Ambang Fase Fenologi',data:H.map(()=>u),borderColor:'#c0392b66',borderWidth:1,borderDash:[4,4]}))
-  ],{y:'°C·hari',t:'6. Akumulasi Thermal Unit & Ambang 8 Fase'});
-  CHS['s-f'].options.plugins.legend.labels.filter=l=>l.text;
-  CHS['s-f'].update();
-
-  /* 7. Distribusi Curah Hujan Bulanan Wilayah */
-  const mo=Array(12).fill(0);
-  const stMs=Date.parse(D[reg].start);
-  D[reg].ch.forEach((x,i)=>mo[new Date(stMs+i*864e5).getUTCMonth()]+=x);
-  ch('s-g',['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'],[
-    {label:'Curah Hujan Bulanan ('+RG[reg].n+')',data:mo,backgroundColor:c+'cc',borderRadius:5}
-  ],{type:'bar',y:'mm/bulan',x:'Bulan',t:'7. Distribusi Curah Hujan Bulanan Wilayah'});
 }
 
-/* ===== 4. UNGGAH DATA ===== */
+/* ===== 5. UNGGAH DATA ===== */
 const COLS=['tanggal','lama penyinaran','rh','angin','suhu','ch'];
 const num=v=>{const s=String(v??'').trim();return s===''?NaN:Number(s.replace(',','.'))};
 function pd(v){
@@ -1277,10 +1532,17 @@ function go(v){
 }
 
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-go],[data-r],[data-i]');
+  const t=e.target.closest('[data-go],[data-r],[data-i],[data-dl]');
   if(!t) return;
   if(t.dataset.i){
     t.closest('.pr-item').querySelector('.ih').toggleAttribute('hidden');
+    return;
+  }
+  if(t.dataset.dl){
+    exportChartPNG(t.dataset.dl);
+    const old=t.textContent;
+    t.textContent='✓ Tersimpan';
+    setTimeout(()=>{t.textContent=old},1400);
     return;
   }
   if(t.dataset.go){
@@ -1292,6 +1554,24 @@ document.addEventListener('click',e=>{
     go(view);
   }
 });
+
+$('dl-all').onclick=async()=>{
+  const btn=$('dl-all');
+  const o=run(reg);
+  if(o.err) return;
+  const keys=['a','b','c','d','e','f','g'];
+  btn.disabled=true;
+  for(let i=0;i<keys.length;i++){
+    btn.textContent=`Mengunduh (${i+1}/${keys.length})...`;
+    exportChartPNG(keys[i]);
+    await new Promise(res=>setTimeout(res,240));
+  }
+  btn.textContent='✓ 7 PNG Tersimpan';
+  setTimeout(()=>{
+    btn.textContent='⬇ Unduh Semua PNG';
+    btn.disabled=false;
+  },1800);
+};
 
 $('rs').onclick=()=>{
   ST.SIM=S0('SIM');
