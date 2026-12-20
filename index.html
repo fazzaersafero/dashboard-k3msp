@@ -1464,7 +1464,7 @@ function hasilMap(){
   $('kmap-t').textContent='Lokasi Simulasi: '+n;
   const ok=Number.isFinite(p.Lat)&&Number.isFinite(p.Lon);
   $('kmap-i').textContent=ok?`Lintang ${f(p.Lat,4)}° · Bujur ${f(p.Lon,4)}° · Elevasi ${f(p.Alt,0)} m dpl`:'';
-  $('kmap-n').textContent='Sumber peta: © kontributor OpenStreetMap'+((reg==='SIM'&&RG.SIM.geo===false)?'. Koordinat file unggahan belum diketahui (memakai nilai bawaan); ubah Lintang dan Bujur di tab Simulasi Tanam.':'');
+  $('kmap-n').textContent='Sumber peta: © OpenStreetMap'+((reg==='SIM'&&RG.SIM.geo===false)?'. Koordinat file unggahan belum diketahui (memakai nilai bawaan); ubah Lintang dan Bujur di tab Simulasi Tanam.':'');
   if(typeof L==='undefined'){
     box.innerHTML='<div class="err" style="margin:12px">Peta tidak dapat dimuat. Periksa koneksi internet.</div>';
     return;
