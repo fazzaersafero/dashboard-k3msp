@@ -692,6 +692,7 @@ th,td{border-bottom-color:var(--solid-bd)}
     <div id="he"></div>
     <div class="grid g3" id="sk" style="margin-bottom:16px"></div>
     <div class="grid g2" id="sc"></div>
+    <div id="tsc"></div>
     <div id="kv"></div>
   </section>
 
@@ -927,8 +928,8 @@ const TEAM=[
 ];
 
 /* ===== MESIN SIMULASI TANAMAN KEDELAI ===== */
-function sim(r,p){
-  const w=D[r],N=w.t.length,st=Date.parse(w.start);
+function sim(r,p,dT=0){
+  const w0=D[r],w=dT?{...w0,t:w0.t.map(x=>x+dT)}:w0,N=w.t.length,st=Date.parse(w.start);
   const TU=getTU(p),C=r==='SIM'?CR:CL;
   if(TU.some((x,i)=>!Number.isFinite(x)||x<=0||(i>0&&x<=TU[i-1])))
     return{err:'Ambang thermal unit harus terdiri dari 8 nilai kumulatif yang meningkat (TU masak > 799,5).'};
@@ -1522,6 +1523,7 @@ function hasil(){
     $('he').innerHTML=`<div class="err">${o.err}</div>`;
     $('sk').innerHTML='';
     $('sc').innerHTML='';
+    $('tsc').innerHTML='';
     return;
   }
   $('he').innerHTML='';
@@ -1552,6 +1554,97 @@ function hasil(){
       CHS['s-'+x].update();
     }
   });
+  skenarioSuhu();
+}
+
+/* ===== SKENARIO PENINGKATAN SUHU ===== */
+let TSC=[1,2,3,4];
+const TSC_CLR=['#e0a100','#ea580c','#c0262d','#a21caf','#6d28d9','#0f766e'];
+const dLbl=d=>d===0?'Baseline':'+'+f(d,Number.isInteger(d)?0:1)+' °C';
+const sgn=(x,d=1)=>(x>0?'+':'')+f(x,d);
+
+function parseTSC(txt){
+  const v=txt.split(/[;\s]+/).filter(Boolean).map(x=>Number(x.replace(',','.')));
+  if(!v.length||v.some(x=>!Number.isFinite(x))) return {err:'Isi angka kenaikan suhu, mis. 1 2 3 4 (desimal pakai koma atau titik).'};
+  if(v.some(x=>x<=0||x>8)) return {err:'Kenaikan suhu harus lebih dari 0 dan paling tinggi 8 °C.'};
+  const u=[...new Set(v)].sort((a,b)=>a-b);
+  if(u.length>6) return {err:'Maksimal 6 skenario sekaligus.'};
+  return {v:u};
+}
+
+function skenarioSuhu(msg){
+  const box=$('tsc'),p=ST[reg];
+  const base=run(reg);
+  if(base.err){box.innerHTML='';return}
+  const res=[0,...TSC].map(d=>({d,o:d===0?base:sim(reg,p,d)}));
+  const bad=res.filter(x=>x.o.err),ok=res.filter(x=>!x.o.err);
+  const b=base.kp;
+  const rows=ok.map(({d,o})=>{
+    const k=o.kp,dp=(k.polong/b.polong-1)*100;
+    return `<tr${d===0?' style="font-weight:600"':''}>
+      <td>${dLbl(d)}</td><td>${f(k.tMean,1)}</td><td>${k.hari}</td>
+      <td>${f(k.polong)}</td><td>${d===0?'–':sgn(dp)+'%'}</td><td>${f(k.bijiEst)}</td>
+      <td>${f(k.total)}</td><td>${f(k.hi,1)}</td><td>${f(k.laiMax)}</td><td>${f(k.wdf)}</td><td>${f(k.eta,0)}</td>
+    </tr>`;
+  }).join('');
+
+  box.innerHTML=`
+  <div style="margin:30px 0 14px;padding-top:18px;border-top:1px solid var(--bd)">
+    <h2 style="margin:0 0 4px">Skenario Peningkatan Suhu</h2>
+    <p class="lead">Suhu harian selama simulasi ditambah sebesar ΔT, sementara curah hujan, radiasi, kelembapan, angin, tanggal tanam, dan parameter tanaman/tanah tetap sama. Hasilnya dibandingkan dengan kondisi baseline wilayah <b>${RG[reg].n}</b>.</p>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+      <div style="flex:1;min-width:230px;max-width:360px">
+        <label for="tsc-in" style="display:block;font-size:12px;color:var(--mut);margin-bottom:4px">Kenaikan suhu ΔT (°C), pisahkan dengan spasi atau titik koma</label>
+        <input id="tsc-in" type="text" value="${TSC.map(x=>String(x).replace('.',',')).join(' ')}" style="width:100%;padding:8px 13px;border:1px solid var(--bd);border-radius:12px;background:var(--field);font-weight:600;font-size:13.5px">
+      </div>
+      <button class="btn pri" id="tsc-go" type="button">Terapkan</button>
+      <button class="btn" id="tsc-rs" type="button">Bawaan (1–4 °C)</button>
+    </div>
+    ${msg?`<div class="err" style="margin:10px 0 0">${msg}</div>`:''}
+    ${bad.length?`<div class="err" style="margin:10px 0 0">Skenario ${bad.map(x=>dLbl(x.d)).join(', ')} tidak dapat dihitung: ${bad[0].o.err}</div>`:''}
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <div class="chart-bar"><b>Ringkasan hasil tiap skenario</b></div>
+    <div class="tw"><table>
+      <tr><th>Skenario</th><th>Suhu rerata (°C)</th><th>Umur panen (HST)</th><th>Polong (ton/ha)</th><th>Δ polong</th><th>Biji est. (ton/ha)</th><th>Total biomassa (ton/ha)</th><th>HI (%)</th><th>LAI maks</th><th>WDF</th><th>ETa (mm)</th></tr>
+      ${rows}
+    </table></div>
+    <p class="lead" style="margin-top:10px;font-size:12.5px">Δ polong = selisih biomassa polong akhir terhadap baseline. Suhu yang lebih tinggi mempercepat akumulasi thermal unit sehingga tanaman masak lebih cepat, sekaligus menaikkan respirasi pemeliharaan.</p>
+  </div>
+
+  <div class="grid g2">
+    ${['a','b','c','d'].map(x=>`<div class="card"><div class="chart-bar"><b>${{
+      a:'Biomassa polong per skenario',
+      b:'Hasil polong akhir dan umur panen',
+      c:'Indeks luas daun (LAI) per skenario',
+      d:'Akumulasi thermal unit per skenario'}[x]}</b></div><div class="cv"><canvas id="t-${x}"></canvas></div></div>`).join('')}
+  </div>`;
+
+  const longest=ok.reduce((m,x)=>x.o.n>m.o.n?x:m,ok[0]).o.HST;
+  const clr=d=>d===0?css('--c2'):TSC_CLR[Math.min(TSC.indexOf(d),TSC_CLR.length-1)];
+  const line=(key)=>ok.map(({d,o})=>({label:dLbl(d),data:o[key],borderColor:clr(d),backgroundColor:clr(d),borderWidth:d===0?3.4:2.4,borderDash:d===0?[]:[]}));
+
+  ch('t-a',longest,line('polong'),{x:'HST',y:'ton BK/ha'});
+  ch('t-c',longest,line('lai'),{x:'HST',y:'m²/m²'});
+  ch('t-d',longest,line('TU'),{x:'HST',y:'°C·hari'});
+  ch('t-b',ok.map(x=>dLbl(x.d)),[
+    {label:'Polong akhir (ton BK/ha)',data:ok.map(x=>+x.o.kp.polong.toFixed(3)),backgroundColor:ok.map(x=>clr(x.d)+'cc'),borderRadius:5,yAxisID:'y'},
+    {label:'Umur panen (HST)',type:'line',data:ok.map(x=>x.o.kp.hari),borderColor:css('--tx'),backgroundColor:css('--tx'),pointRadius:4,borderWidth:2,yAxisID:'y1'}
+  ],{type:'bar',x:'Skenario',y:'Polong akhir (ton BK/ha)',
+     y1:{position:'right',beginAtZero:false,grid:{drawOnChartArea:false},title:{display:true,text:'Umur panen (HST)'}}});
+
+  $('tsc-go').onclick=()=>{
+    const r=parseTSC($('tsc-in').value);
+    if(r.err) return skenarioSuhu(r.err);
+    TSC=r.v;
+    skenarioSuhu();
+  };
+  $('tsc-in').onkeydown=e=>{if(e.key==='Enter') $('tsc-go').click()};
+  $('tsc-rs').onclick=()=>{TSC=[1,2,3,4];skenarioSuhu()};
 }
 
 const KV={obs:[["Banyuwangi","Bawaan model",2014,"Kalibrasi",1.5834,1.5737],["Banyuwangi","Bawaan model",2015,"Kalibrasi",1.5399,1.5157],["Banyuwangi","Bawaan model",2016,"Kalibrasi",1.4181,1.4092],["Banyuwangi","Bawaan model",2017,"Validasi",1.559,2.1067],["Banyuwangi","Bawaan model",2018,"Validasi",1.5834,1.7968],["Banyuwangi","Terpisah",2014,"Kalibrasi",1.5834,1.5806],["Banyuwangi","Terpisah",2015,"Kalibrasi",1.5399,1.5225],["Banyuwangi","Terpisah",2016,"Kalibrasi",1.4181,1.4176],["Banyuwangi","Terpisah",2017,"Validasi",1.559,2.1176],["Banyuwangi","Terpisah",2018,"Validasi",1.5834,1.8006],["Banyuwangi","Gabungan",2014,"Kalibrasi",1.5834,1.5806],["Banyuwangi","Gabungan",2015,"Kalibrasi",1.5399,1.5225],["Banyuwangi","Gabungan",2016,"Kalibrasi",1.4181,1.4176],["Banyuwangi","Gabungan",2017,"Validasi",1.559,2.1176],["Banyuwangi","Gabungan",2018,"Validasi",1.5834,1.8006],["Karawang","Bawaan model",2014,"Kalibrasi",1.9984,1.9523],["Karawang","Bawaan model",2015,"Kalibrasi",1.7887,1.3695],["Karawang","Bawaan model",2016,"Kalibrasi",1.5355,1.8363],["Karawang","Bawaan model",2017,"Validasi",1.7391,1.9934],["Karawang","Bawaan model",2018,"Validasi",1.3763,1.6384],["Karawang","Terpisah",2014,"Kalibrasi",1.9984,1.969],["Karawang","Terpisah",2015,"Kalibrasi",1.7887,1.4131],["Karawang","Terpisah",2016,"Kalibrasi",1.5355,1.8435],["Karawang","Terpisah",2017,"Validasi",1.7391,2.003],["Karawang","Terpisah",2018,"Validasi",1.3763,1.7123],["Karawang","Gabungan",2014,"Kalibrasi",1.9984,1.9418],["Karawang","Gabungan",2015,"Kalibrasi",1.7887,1.3636],["Karawang","Gabungan",2016,"Kalibrasi",1.5355,1.8253],["Karawang","Gabungan",2017,"Validasi",1.7391,1.983],["Karawang","Gabungan",2018,"Validasi",1.3763,1.6311]],par:[["Terpisah: Banyuwangi",1.0,0.015,0.29,0.67,16.84,8.76],["Terpisah: Karawang",1.0,0.01,0.358,2.88,15.84,9.36],["Gabungan",1.0,0.015,0.29,0.67,16.84,8.76]],st:[["Banyuwangi","Bawaan model","Kalibrasi",3,0.0159,1.049,0.0142,-0.0142,0.9952,0.9904],["Banyuwangi","Bawaan model","Semua",5,0.2631,17.1226,0.1608,0.1437,0.5455,0.2976],["Banyuwangi","Bawaan model","Validasi",2,0.4156,26.4507,0.3805,0.3805,null,null],["Banyuwangi","Terpisah","Kalibrasi",3,0.0102,0.6728,0.0069,-0.0069,0.9947,0.9895],["Banyuwangi","Terpisah","Semua",5,0.2681,17.4489,0.1593,0.151,0.5407,0.2923],["Banyuwangi","Terpisah","Validasi",2,0.4238,26.9725,0.3879,0.3879,null,null],["Banyuwangi","Gabungan","Kalibrasi",3,0.0102,0.6728,0.0069,-0.0069,0.9947,0.9895],["Banyuwangi","Gabungan","Semua",5,0.2681,17.4489,0.1593,0.151,0.5407,0.2923],["Banyuwangi","Gabungan","Validasi",2,0.4238,26.9725,0.3879,0.3879,null,null],["Karawang","Bawaan model","Kalibrasi",3,0.2991,16.8567,0.2554,-0.0548,0.1345,0.0181],["Karawang","Bawaan model","Semua",5,0.2834,16.7946,0.2565,0.0704,0.2377,0.0565],["Karawang","Bawaan model","Validasi",2,0.2582,16.5748,0.2582,0.2582,null,null],["Karawang","Terpisah","Kalibrasi",3,0.281,15.8362,0.2377,-0.0323,0.162,0.0262],["Karawang","Terpisah","Semua",5,0.2896,17.1598,0.2626,0.1006,0.1946,0.0379],["Karawang","Terpisah","Validasi",2,0.3021,19.3915,0.2999,0.2999,null,null],["Karawang","Gabungan","Kalibrasi",3,0.2988,16.8423,0.2572,-0.064,0.137,0.0188],["Karawang","Gabungan","Semua",5,0.2801,16.5962,0.254,0.0613,0.2378,0.0565],["Karawang","Gabungan","Validasi",2,0.2493,16.007,0.2493,0.2493,null,null]],kb:[[0.673,16.842],[1.448,16.87],[2.884,15.836],[3.846,16.223],[1.986,18.29],[2.022,18.26],[2.42,18.106],[2.683,18.073],[4.273,17.874],[4.391,17.915],[3.79,19.505],[5.303,18.257],[5.919,17.784],[4.073,19.81],[3.307,20.805],[5.894,18.374],[4.893,19.44],[4.625,19.945],[5.451,19.351],[3.481,21.425],[3.553,21.498],[3.778,21.704],[5.13,20.357],[7.446,18.392],[6.936,19.089],[7.339,18.792],[7.409,19.241],[7.657,19.264],[9.158,17.855],[6.306,21.847],[6.57,21.677],[6.764,21.575],[9.226,19.541],[5.856,23.326],[8.026,21.185],[9.784,19.681],[7.263,22.245],[9.21,20.503],[9.955,19.839],[10.337,20.021],[9.614,20.76],[9.36,21.039],[8.167,22.406],[7.431,23.187],[9.78,21.029],[7.529,23.389],[10.024,21.024],[6.993,24.111],[11.061,20.148],[7.676,23.902],[8.753,22.905],[7.727,23.977],[7.419,24.407],[7.448,24.429],[11.643,20.394],[11.851,20.457],[11.225,21.275],[13.261,20.572],[12.694,21.157],[10.388,24.162],[13.534,21.659],[12.371,22.837],[13.561,21.653],[9.349,26.096],[10.905,24.653],[13.84,21.796],[9.539,26.307],[14.364,21.859],[9.842,26.529],[14.733,21.724],[10.13,26.921],[14.998,22.074],[14.995,22.279],[10.39,27.287],[13.954,24.108],[15.342,22.839],[15.453,22.915],[15.859,22.792],[12.674,26.212],[11.309,27.826],[14.58,24.633],[12.972,26.42],[11.606,28.085],[17.393,23.143],[11.726,28.843],[12.125,28.546],[17.716,23.355],[17.86,23.439],[12.141,29.273],[18.865,23.961],[18.078,24.863],[13.191,30.448],[15.359,28.71],[13.406,30.67],[18.698,25.419],[19.263,25.223],[19.411,25.334],[13.784,31.066],[16.161,29.415],[17.952,27.716],[19.578,26.194],[20.214,26.064],[18.375,28.086],[21.062,25.634],[16.343,30.43],[20.301,26.522],[20.586,26.352],[17.317,30.553],[19.201,29.082],[21.185,27.236],[22.032,26.39],[19.37,29.179],[15.873,33.362],[22.687,26.889],[18.169,32.278],[18.515,32.62],[17.134,34.705],[19.159,33.247],[17.431,35.02],[23.777,28.895],[17.614,35.215],[24.7,28.604],[20.104,33.257],[24.354,29.285],[24.944,28.81],[24.191,29.909],[18.397,36.025],[20.134,34.412],[24.235,30.806],[24.354,30.92],[21.191,34.414],[22.916,32.956],[21.365,34.584],[25.486,30.662],[25.825,30.517],[26.459,30.171],[21.802,35.027],[26.994,30.651],[23.817,33.943],[19.598,38.329],[22.135,36.451],[19.952,38.711],[26.934,31.917],[24.54,34.67],[22.441,36.895],[28.3,31.869],[26.814,33.495],[20.779,39.607],[20.897,39.736],[28.893,32.415],[28.475,32.889],[23.434,37.968],[23.575,38.117],[28.834,33.214],[24.598,38.024],[22.295,41.292],[29.089,35.947],[26.02,39.426],[27.826,37.989],[29.501,36.36],[31.042,35.233],[26.524,39.948],[31.518,34.964],[26.558,39.982],[31.093,35.606],[28.581,38.724],[32.174,35.588],[24.387,43.702],[26.781,41.711],[27.09,42.008],[32.975,36.345],[25.099,44.49],[25.146,44.542],[30.292,40.382],[28.015,42.968],[33.5,37.509],[33.603,37.606],[32.181,39.417],[28.406,43.393],[30.945,41.079],[27.153,47.001],[31.733,43.121],[33.765,41.143],[36.191,39.269],[36.326,39.399],[32.766,43.094],[30.41,45.654],[34.436,41.816],[33.072,43.412],[30.965,46.281],[37.197,40.251],[28.658,48.821],[36.776,40.851],[28.897,49.096],[37.538,40.575],[33.387,44.909],[29.317,49.567],[33.71,45.23],[38.097,41.635],[34.176,45.818],[32.415,47.845],[32.69,48.13],[38.904,42.393],[35.631,46.2],[33.17,48.668],[36.409,47.061],[37.974,45.613],[40.465,43.438],[38.406,46.061],[36.369,48.213],[31.891,52.694],[40.979,43.95],[37.735,48.461],[39.439,47.223],[39.57,47.402],[33.138,54.09],[35.788,51.69],[42.313,45.257],[33.701,54.685],[42.33,46.121],[38.322,50.496],[42.799,46.1],[38.699,50.915],[36.508,53.402],[36.862,53.804],[37.08,54.052],[39.45,51.752],[44.05,47.344],[44.729,47.465],[40.641,51.796],[45.052,47.777],[38.002,55.104],[40.477,53.099],[41.702,53.143],[36.597,58.27],[41.88,53.338],[43.591,51.674],[42.342,53.828],[47.025,49.703],[44.473,52.747],[37.775,59.612],[37.895,59.75],[42.593,55.489],[40.47,57.944],[47.734,50.861],[45.292,53.644],[43.054,55.963],[40.873,58.4],[49.205,51.831],[41.648,59.443],[44.017,57.176],[49.297,51.921],[41.782,59.597],[44.169,57.349],[43.361,61.378],[47.514,57.322],[41.413,63.948],[48.629,57.371],[49.375,58.215],[48.847,58.896],[42.559,65.236],[52.734,55.516],[49.344,59.473],[49.378,59.512],[53.206,55.8],[47.624,61.469],[45.584,64.179],[47.954,61.848],[53.906,56.452],[51.067,60.059],[46.35,65.074],[46.403,65.136],[48.848,62.973],[51.741,60.805],[49.265,63.453],[52.304,63.015],[46.494,69.889],[48.481,67.984],[53.636,63.007],[57.257,59.767],[53.797,63.345],[57.158,60.21],[51.495,66.058],[47.149,70.663],[52.039,66.742],[54.042,64.983],[58.363,60.862],[54.373,65.361],[50.401,70.169],[54.944,66.023],[50.665,70.478],[52.829,68.534],[53.122,68.874],[51.127,70.927],[56.501,66.31],[53.633,69.471],[57.316,67.226],[61.189,63.764],[57.058,68.638],[58.594,68.719],[51.694,75.962],[53.841,74.574],[56.344,72.736],[59.236,71.062],[59.624,71.509],[55.205,76.17],[57.826,74.664],[55.792,76.91],[60.31,72.402],[58.201,75.104],[65.391,67.932],[58.431,75.319],[61.591,73.885],[59.407,76.465],[63.738,72.156],[56.531,81.687],[64.86,73.586],[65.037,73.79],[65.498,74.319],[59.024,80.897],[63.815,76.419],[69.347,71.83],[64.289,76.972],[61.864,79.608],[62.267,80.079],[60.324,82.42],[60.392,82.574],[65.388,78.258],[65.545,78.441],[63.243,81.254],[63.384,81.421],[68.624,77.914],[64.771,83.398],[69.955,79.598],[70.472,80.197],[70.507,80.237],[64.287,87.291],[69.286,82.86],[68.889,83.26],[67.383,86.451],[65.472,88.675],[69.906,84.458],[70.337,84.966],[68.064,87.453],[68.12,87.52],[73.575,83.784],[72.537,87.649],[75.255,85.855],[70.6,90.547],[72.985,88.37],[75.591,86.249],[76.178,86.936],[69.854,93.885],[74.577,90.258],[70.401,94.728],[74.879,90.616],[72.624,92.959],[72.903,93.291],[75.407,91.244],[73.389,93.849],[78.494,89.595],[78.112,94.605],[80.702,92.205],[81.096,92.67],[76.512,97.681],[81.882,93.601],[75.311,100.478],[79.816,96.611],[80.202,97.074],[77.947,99.4],[80.307,97.358],[83.159,95.15],[78.635,100.225],[81.154,98.567],[85.425,97.848],[85.908,98.425],[83.975,101.876],[86.306,99.763],[86.466,99.955],[82.244,104.549],[84.418,102.408],[80.672,106.847],[85.287,103.649],[85.434,103.827],[83.613,106.094],[83.75,106.258],[87.032,105.824],[90.032,104.525],[90.381,104.944],[91.261,106.2],[91.703,106.732],[89.759,109.11],[87.934,111.298],[90.482,110.153],[90.54,110.223],[89.104,112.844],[94.015,109.444],[94.643,110.204],[93.251,113.512],[96.145,112.17],[96.457,112.549],[96.837,113.211],[95.351,115.958],[95.64,116.309],[93.733,118.29],[96.145,116.921],[94.476,119.182],[99.895,116.851],[101.499,119.0],[99.548,121.049],[101.902,119.491],[102.15,119.793],[101.043,122.861],[103.058,120.985],[99.645,125.355],[101.76,123.632],[105.996,124.568],[106.458,125.134],[105.527,128.218],[107.379,126.446],[107.532,126.634],[106.811,129.951],[106.954,130.113],[105.278,132.071],[109.339,128.855],[112.188,132.247],[113.104,133.373],[113.165,133.448],[111.352,135.332],[112.717,136.987],[116.009,136.946],[118.218,139.659],[118.522,140.033],[119.055,140.687],[117.579,142.851],[118.361,143.795],[122.648,145.009],[124.072,146.949],[124.833,147.875],[123.788,150.334],[128.848,152.79],[130.365,154.541],[130.517,154.727],[129.714,157.463],[135.21,160.45],[136.671,162.231],[141.86,168.553],[142.697,169.572],[148.514,176.641],[154.799,184.366]]};
