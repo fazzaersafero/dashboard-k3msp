@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <title>Pemodelan Pertumbuhan & Produksi Tanaman Kedelai</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
@@ -384,6 +386,21 @@ th{background:var(--bg-soft);font-weight:600}
 th:first-child,td:first-child{text-align:left}
 tr:last-child td{border-bottom:0}
 
+/* Peta lokasi */
+#kmap{height:300px;border-radius:10px;overflow:hidden;position:relative;isolation:isolate;background:var(--bg-soft)}
+:root[data-theme="dark"] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}}
+
+/* Portal Open-Meteo */
+.omf{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.omf label{display:block;font-size:12px;color:var(--mut);margin-bottom:4px}
+.omf input{width:100%;padding:7px 9px;border:1px solid var(--bd);border-radius:7px;background:var(--card);font-size:13.5px}
+.omf input:focus{outline:2px solid var(--ac);border-color:transparent}
+.omp{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.omp button{border:1px solid var(--bd);background:var(--bg);border-radius:8px;padding:5px 10px;font-size:12.5px;cursor:pointer}
+.omp button:hover{border-color:var(--ac);color:var(--ac)}
+.step{display:inline-block;background:var(--ac-soft);color:var(--ac);border-radius:6px;padding:1px 8px;font-size:12px;font-weight:700;margin-right:6px}
+
 /* Team Members Section */
 .team-sec{margin-top:26px}
 .team-grid{
@@ -588,9 +605,19 @@ footer{
       </div>
     </div>
 
+    <div class="card" style="margin-bottom:16px">
+      <div class="chart-bar">
+        <b id="kmap-t">Lokasi Simulasi</b>
+        <span id="kmap-i" style="font-size:12.5px;color:var(--mut)"></span>
+      </div>
+      <div id="kmap"></div>
+      <p id="kmap-n" style="margin:8px 0 0;color:var(--mut);font-size:12.5px"></p>
+    </div>
+
     <div id="he"></div>
     <div class="grid g3" id="sk" style="margin-bottom:16px"></div>
     <div class="grid g2" id="sc"></div>
+    <div id="kv"></div>
   </section>
 
   <!-- ==================== 4. UNGGAH DATA ==================== -->
@@ -602,8 +629,36 @@ footer{
       </div>
     </div>
 
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-hd" style="margin-bottom:6px;padding-bottom:8px">
+        <div>
+          <b><span class="step">Langkah 1</span>Unduh Data Cuaca dari Open-Meteo</b><br>
+          <small style="color:var(--mut)">Belum punya data cuaca? Ambil data harian untuk titik koordinat mana pun, lalu unduh atau langsung pakai di dashboard.</small>
+        </div>
+      </div>
+      <div class="omf" style="grid-template-columns:1fr auto;align-items:end;margin-top:6px">
+        <div><label for="om-q">Cari lokasi (opsional)</label><input id="om-q" type="text" placeholder="mis. Karawang, Banyuwangi, Bogor"></div>
+        <button class="btn" id="om-search" type="button">Cari</button>
+      </div>
+      <div class="omp" id="om-places"></div>
+      <div class="omf">
+        <div><label for="om-lat">Lintang (°, selatan negatif)</label><input id="om-lat" type="number" step="0.0001" placeholder="-6.3227"></div>
+        <div><label for="om-lon">Bujur (°)</label><input id="om-lon" type="number" step="0.0001" placeholder="107.3"></div>
+        <div><label for="om-s">Tanggal mulai</label><input id="om-s" type="date" value="2025-05-01"></div>
+        <div><label for="om-e">Tanggal akhir</label><input id="om-e" type="date" value="2025-09-30"></div>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="btn pri" id="om-go" type="button">Ambil Data Cuaca</button>
+        <small style="color:var(--mut)">Rentang 30–366 hari. Data tersedia sampai sekitar 5 hari sebelum hari ini.</small>
+      </div>
+      <div id="om-out"></div>
+      <p style="margin:12px 0 0;color:var(--mut);font-size:12.5px">
+        Sumber: <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:var(--ac)">Open-Meteo Historical Weather API</a> (reanalisis ERA5/ERA5-Land, bukan pengamatan stasiun; resolusi sekitar 9–25 km sehingga curah hujan dan angin bisa berbeda dari data stasiun terdekat). Data hourly diagregasi menjadi harian: suhu, RH, dan angin = rerata; CH = jumlah; radiasi Rs = jumlah radiasi gelombang pendek (MJ/m²/hari). Angin 10 m dalam m/s, sesuai default tinggi angin model.
+      </p>
+    </div>
+
     <div class="card">
-      <b>Format Kolom File</b>
+      <b><span class="step">Langkah 2</span>Format Kolom File &amp; Unggah</b>
       <div class="tw" style="margin-top:8px">
         <table>
           <tr><th>tanggal</th><th>lama penyinaran</th><th>rh</th><th>angin</th><th>suhu</th><th>ch</th></tr>
@@ -684,9 +739,9 @@ const COM={
   coef_Ic:.25,Ic_maks:1.50,alpha:3.5,reset_hujan:5.0
 };
 const RG={
-  KRW:{n:'Karawang',c:'--c1',p:{Lat:-6.3227,Alt:17,KATawal:.45,KL:.45,TLP:.20,Zr:600,runoff:.03,U:10.0,tu_matang:1380.0}},
-  BWI:{n:'Banyuwangi',c:'--c2',p:{Lat:-8.215,Alt:50,KATawal:.41,KL:.44,TLP:.21,Zr:600,runoff:.10,U:9.0,tu_matang:1247.5}},
-  SIM:{n:'Simulasi Kustom',c:'--c3',p:{Lat:-6.3227,Alt:17,KATawal:.45,KL:.45,TLP:.20,Zr:600,runoff:.03,U:10.0,tu_matang:1380.0}}
+  KRW:{n:'Karawang',c:'--c1',p:{Lat:-6.3227,Lon:107.3376,Alt:17,KATawal:.45,KL:.45,TLP:.20,Zr:600,runoff:.03,U:10.0,tu_matang:1380.0}},
+  BWI:{n:'Banyuwangi',c:'--c2',p:{Lat:-8.215,Lon:114.37,Alt:50,KATawal:.41,KL:.44,TLP:.21,Zr:600,runoff:.10,U:9.0,tu_matang:1247.5}},
+  SIM:{n:'Simulasi Kustom',c:'--c3',p:{Lat:-6.3227,Lon:107.3376,Alt:17,KATawal:.45,KL:.45,TLP:.20,Zr:600,runoff:.03,U:10.0,tu_matang:1380.0}}
 };
 
 /* Ketetapan Tanaman (Fenologi, Kc, Matriks Partisi, Kondisi Awal) */
@@ -722,6 +777,7 @@ const PS_PLANT=[
 const PS_ENV_GEO=[
   ['tgl','Tanggal tanam','date'],
   ['Lat','Lintang (°)',.0001],
+  ['Lon','Bujur (°)',.0001],
   ['Alt','Elevasi (m dpl)',1],
   ['tinggi_angin','Tinggi angin (m)',1]
 ];
@@ -740,6 +796,7 @@ const INFO={
   tgl:'Hari pertama simulasi; menentukan irisan data cuaca harian yang dialami tanaman.',
   Lat:'Posisi lintang geografis (negatif = selatan khatulistiwa) untuk menghitung radiasi atmosfer (Ra) dan panjang hari.',
   Alt:'Ketinggian tempat (m dpl). Memengaruhi tekanan atmosfer dan radiasi langit cerah (Rso).',
+  Lon:'Posisi bujur geografis (positif = timur Greenwich). Dipakai untuk menampilkan lokasi pada peta di halaman Hasil Simulasi; tidak memengaruhi perhitungan model.',
   tinggi_angin:'Tinggi anemometer (m); kecepatan angin dikonversi ke ketinggian standar 2 m untuk rumus Penman-Monteith.',
   k:'Koefisien ekstingsi cahaya kanopi: menentukan fraksi radiasi yang ditangkap daun (1 − exp(−k·LAI)).',
   sla:'Specific Leaf Area (cm²/g): luas daun spesifik per satuan bobot kering daun untuk mengonversi biomassa daun menjadi LAI.',
@@ -1359,6 +1416,8 @@ function exportChartPNG(key){
 /* ===== 4. RENDER HASIL SIMULASI (SELURUH GRAFIK) ===== */
 function hasil(){
   renderRegionSeg('res-rt');
+  hasilMap();
+  kalval();
   const o=run(reg);
   if(o.err){
     $('he').innerHTML=`<div class="err">${o.err}</div>`;
@@ -1393,6 +1452,180 @@ function hasil(){
       CHS['s-'+x].options.plugins.legend.labels.filter=sp.legendFilter;
       CHS['s-'+x].update();
     }
+  });
+}
+
+const KV={obs:[["Banyuwangi","Bawaan model",2014,"Kalibrasi",1.5834,1.5737],["Banyuwangi","Bawaan model",2015,"Kalibrasi",1.5399,1.5157],["Banyuwangi","Bawaan model",2016,"Kalibrasi",1.4181,1.4092],["Banyuwangi","Bawaan model",2017,"Validasi",1.559,2.1067],["Banyuwangi","Bawaan model",2018,"Validasi",1.5834,1.7968],["Banyuwangi","Terpisah",2014,"Kalibrasi",1.5834,1.5806],["Banyuwangi","Terpisah",2015,"Kalibrasi",1.5399,1.5225],["Banyuwangi","Terpisah",2016,"Kalibrasi",1.4181,1.4176],["Banyuwangi","Terpisah",2017,"Validasi",1.559,2.1176],["Banyuwangi","Terpisah",2018,"Validasi",1.5834,1.8006],["Banyuwangi","Gabungan",2014,"Kalibrasi",1.5834,1.5806],["Banyuwangi","Gabungan",2015,"Kalibrasi",1.5399,1.5225],["Banyuwangi","Gabungan",2016,"Kalibrasi",1.4181,1.4176],["Banyuwangi","Gabungan",2017,"Validasi",1.559,2.1176],["Banyuwangi","Gabungan",2018,"Validasi",1.5834,1.8006],["Karawang","Bawaan model",2014,"Kalibrasi",1.9984,1.9523],["Karawang","Bawaan model",2015,"Kalibrasi",1.7887,1.3695],["Karawang","Bawaan model",2016,"Kalibrasi",1.5355,1.8363],["Karawang","Bawaan model",2017,"Validasi",1.7391,1.9934],["Karawang","Bawaan model",2018,"Validasi",1.3763,1.6384],["Karawang","Terpisah",2014,"Kalibrasi",1.9984,1.969],["Karawang","Terpisah",2015,"Kalibrasi",1.7887,1.4131],["Karawang","Terpisah",2016,"Kalibrasi",1.5355,1.8435],["Karawang","Terpisah",2017,"Validasi",1.7391,2.003],["Karawang","Terpisah",2018,"Validasi",1.3763,1.7123],["Karawang","Gabungan",2014,"Kalibrasi",1.9984,1.9418],["Karawang","Gabungan",2015,"Kalibrasi",1.7887,1.3636],["Karawang","Gabungan",2016,"Kalibrasi",1.5355,1.8253],["Karawang","Gabungan",2017,"Validasi",1.7391,1.983],["Karawang","Gabungan",2018,"Validasi",1.3763,1.6311]],par:[["Terpisah: Banyuwangi",1.0,0.015,0.29,0.67,16.84,8.76],["Terpisah: Karawang",1.0,0.01,0.358,2.88,15.84,9.36],["Gabungan",1.0,0.015,0.29,0.67,16.84,8.76]],st:[["Banyuwangi","Bawaan model","Kalibrasi",3,0.0159,1.049,0.0142,-0.0142,0.9952,0.9904],["Banyuwangi","Bawaan model","Semua",5,0.2631,17.1226,0.1608,0.1437,0.5455,0.2976],["Banyuwangi","Bawaan model","Validasi",2,0.4156,26.4507,0.3805,0.3805,null,null],["Banyuwangi","Terpisah","Kalibrasi",3,0.0102,0.6728,0.0069,-0.0069,0.9947,0.9895],["Banyuwangi","Terpisah","Semua",5,0.2681,17.4489,0.1593,0.151,0.5407,0.2923],["Banyuwangi","Terpisah","Validasi",2,0.4238,26.9725,0.3879,0.3879,null,null],["Banyuwangi","Gabungan","Kalibrasi",3,0.0102,0.6728,0.0069,-0.0069,0.9947,0.9895],["Banyuwangi","Gabungan","Semua",5,0.2681,17.4489,0.1593,0.151,0.5407,0.2923],["Banyuwangi","Gabungan","Validasi",2,0.4238,26.9725,0.3879,0.3879,null,null],["Karawang","Bawaan model","Kalibrasi",3,0.2991,16.8567,0.2554,-0.0548,0.1345,0.0181],["Karawang","Bawaan model","Semua",5,0.2834,16.7946,0.2565,0.0704,0.2377,0.0565],["Karawang","Bawaan model","Validasi",2,0.2582,16.5748,0.2582,0.2582,null,null],["Karawang","Terpisah","Kalibrasi",3,0.281,15.8362,0.2377,-0.0323,0.162,0.0262],["Karawang","Terpisah","Semua",5,0.2896,17.1598,0.2626,0.1006,0.1946,0.0379],["Karawang","Terpisah","Validasi",2,0.3021,19.3915,0.2999,0.2999,null,null],["Karawang","Gabungan","Kalibrasi",3,0.2988,16.8423,0.2572,-0.064,0.137,0.0188],["Karawang","Gabungan","Semua",5,0.2801,16.5962,0.254,0.0613,0.2378,0.0565],["Karawang","Gabungan","Validasi",2,0.2493,16.007,0.2493,0.2493,null,null]],kb:[[0.673,16.842],[1.448,16.87],[2.884,15.836],[3.846,16.223],[1.986,18.29],[2.022,18.26],[2.42,18.106],[2.683,18.073],[4.273,17.874],[4.391,17.915],[3.79,19.505],[5.303,18.257],[5.919,17.784],[4.073,19.81],[3.307,20.805],[5.894,18.374],[4.893,19.44],[4.625,19.945],[5.451,19.351],[3.481,21.425],[3.553,21.498],[3.778,21.704],[5.13,20.357],[7.446,18.392],[6.936,19.089],[7.339,18.792],[7.409,19.241],[7.657,19.264],[9.158,17.855],[6.306,21.847],[6.57,21.677],[6.764,21.575],[9.226,19.541],[5.856,23.326],[8.026,21.185],[9.784,19.681],[7.263,22.245],[9.21,20.503],[9.955,19.839],[10.337,20.021],[9.614,20.76],[9.36,21.039],[8.167,22.406],[7.431,23.187],[9.78,21.029],[7.529,23.389],[10.024,21.024],[6.993,24.111],[11.061,20.148],[7.676,23.902],[8.753,22.905],[7.727,23.977],[7.419,24.407],[7.448,24.429],[11.643,20.394],[11.851,20.457],[11.225,21.275],[13.261,20.572],[12.694,21.157],[10.388,24.162],[13.534,21.659],[12.371,22.837],[13.561,21.653],[9.349,26.096],[10.905,24.653],[13.84,21.796],[9.539,26.307],[14.364,21.859],[9.842,26.529],[14.733,21.724],[10.13,26.921],[14.998,22.074],[14.995,22.279],[10.39,27.287],[13.954,24.108],[15.342,22.839],[15.453,22.915],[15.859,22.792],[12.674,26.212],[11.309,27.826],[14.58,24.633],[12.972,26.42],[11.606,28.085],[17.393,23.143],[11.726,28.843],[12.125,28.546],[17.716,23.355],[17.86,23.439],[12.141,29.273],[18.865,23.961],[18.078,24.863],[13.191,30.448],[15.359,28.71],[13.406,30.67],[18.698,25.419],[19.263,25.223],[19.411,25.334],[13.784,31.066],[16.161,29.415],[17.952,27.716],[19.578,26.194],[20.214,26.064],[18.375,28.086],[21.062,25.634],[16.343,30.43],[20.301,26.522],[20.586,26.352],[17.317,30.553],[19.201,29.082],[21.185,27.236],[22.032,26.39],[19.37,29.179],[15.873,33.362],[22.687,26.889],[18.169,32.278],[18.515,32.62],[17.134,34.705],[19.159,33.247],[17.431,35.02],[23.777,28.895],[17.614,35.215],[24.7,28.604],[20.104,33.257],[24.354,29.285],[24.944,28.81],[24.191,29.909],[18.397,36.025],[20.134,34.412],[24.235,30.806],[24.354,30.92],[21.191,34.414],[22.916,32.956],[21.365,34.584],[25.486,30.662],[25.825,30.517],[26.459,30.171],[21.802,35.027],[26.994,30.651],[23.817,33.943],[19.598,38.329],[22.135,36.451],[19.952,38.711],[26.934,31.917],[24.54,34.67],[22.441,36.895],[28.3,31.869],[26.814,33.495],[20.779,39.607],[20.897,39.736],[28.893,32.415],[28.475,32.889],[23.434,37.968],[23.575,38.117],[28.834,33.214],[24.598,38.024],[22.295,41.292],[29.089,35.947],[26.02,39.426],[27.826,37.989],[29.501,36.36],[31.042,35.233],[26.524,39.948],[31.518,34.964],[26.558,39.982],[31.093,35.606],[28.581,38.724],[32.174,35.588],[24.387,43.702],[26.781,41.711],[27.09,42.008],[32.975,36.345],[25.099,44.49],[25.146,44.542],[30.292,40.382],[28.015,42.968],[33.5,37.509],[33.603,37.606],[32.181,39.417],[28.406,43.393],[30.945,41.079],[27.153,47.001],[31.733,43.121],[33.765,41.143],[36.191,39.269],[36.326,39.399],[32.766,43.094],[30.41,45.654],[34.436,41.816],[33.072,43.412],[30.965,46.281],[37.197,40.251],[28.658,48.821],[36.776,40.851],[28.897,49.096],[37.538,40.575],[33.387,44.909],[29.317,49.567],[33.71,45.23],[38.097,41.635],[34.176,45.818],[32.415,47.845],[32.69,48.13],[38.904,42.393],[35.631,46.2],[33.17,48.668],[36.409,47.061],[37.974,45.613],[40.465,43.438],[38.406,46.061],[36.369,48.213],[31.891,52.694],[40.979,43.95],[37.735,48.461],[39.439,47.223],[39.57,47.402],[33.138,54.09],[35.788,51.69],[42.313,45.257],[33.701,54.685],[42.33,46.121],[38.322,50.496],[42.799,46.1],[38.699,50.915],[36.508,53.402],[36.862,53.804],[37.08,54.052],[39.45,51.752],[44.05,47.344],[44.729,47.465],[40.641,51.796],[45.052,47.777],[38.002,55.104],[40.477,53.099],[41.702,53.143],[36.597,58.27],[41.88,53.338],[43.591,51.674],[42.342,53.828],[47.025,49.703],[44.473,52.747],[37.775,59.612],[37.895,59.75],[42.593,55.489],[40.47,57.944],[47.734,50.861],[45.292,53.644],[43.054,55.963],[40.873,58.4],[49.205,51.831],[41.648,59.443],[44.017,57.176],[49.297,51.921],[41.782,59.597],[44.169,57.349],[43.361,61.378],[47.514,57.322],[41.413,63.948],[48.629,57.371],[49.375,58.215],[48.847,58.896],[42.559,65.236],[52.734,55.516],[49.344,59.473],[49.378,59.512],[53.206,55.8],[47.624,61.469],[45.584,64.179],[47.954,61.848],[53.906,56.452],[51.067,60.059],[46.35,65.074],[46.403,65.136],[48.848,62.973],[51.741,60.805],[49.265,63.453],[52.304,63.015],[46.494,69.889],[48.481,67.984],[53.636,63.007],[57.257,59.767],[53.797,63.345],[57.158,60.21],[51.495,66.058],[47.149,70.663],[52.039,66.742],[54.042,64.983],[58.363,60.862],[54.373,65.361],[50.401,70.169],[54.944,66.023],[50.665,70.478],[52.829,68.534],[53.122,68.874],[51.127,70.927],[56.501,66.31],[53.633,69.471],[57.316,67.226],[61.189,63.764],[57.058,68.638],[58.594,68.719],[51.694,75.962],[53.841,74.574],[56.344,72.736],[59.236,71.062],[59.624,71.509],[55.205,76.17],[57.826,74.664],[55.792,76.91],[60.31,72.402],[58.201,75.104],[65.391,67.932],[58.431,75.319],[61.591,73.885],[59.407,76.465],[63.738,72.156],[56.531,81.687],[64.86,73.586],[65.037,73.79],[65.498,74.319],[59.024,80.897],[63.815,76.419],[69.347,71.83],[64.289,76.972],[61.864,79.608],[62.267,80.079],[60.324,82.42],[60.392,82.574],[65.388,78.258],[65.545,78.441],[63.243,81.254],[63.384,81.421],[68.624,77.914],[64.771,83.398],[69.955,79.598],[70.472,80.197],[70.507,80.237],[64.287,87.291],[69.286,82.86],[68.889,83.26],[67.383,86.451],[65.472,88.675],[69.906,84.458],[70.337,84.966],[68.064,87.453],[68.12,87.52],[73.575,83.784],[72.537,87.649],[75.255,85.855],[70.6,90.547],[72.985,88.37],[75.591,86.249],[76.178,86.936],[69.854,93.885],[74.577,90.258],[70.401,94.728],[74.879,90.616],[72.624,92.959],[72.903,93.291],[75.407,91.244],[73.389,93.849],[78.494,89.595],[78.112,94.605],[80.702,92.205],[81.096,92.67],[76.512,97.681],[81.882,93.601],[75.311,100.478],[79.816,96.611],[80.202,97.074],[77.947,99.4],[80.307,97.358],[83.159,95.15],[78.635,100.225],[81.154,98.567],[85.425,97.848],[85.908,98.425],[83.975,101.876],[86.306,99.763],[86.466,99.955],[82.244,104.549],[84.418,102.408],[80.672,106.847],[85.287,103.649],[85.434,103.827],[83.613,106.094],[83.75,106.258],[87.032,105.824],[90.032,104.525],[90.381,104.944],[91.261,106.2],[91.703,106.732],[89.759,109.11],[87.934,111.298],[90.482,110.153],[90.54,110.223],[89.104,112.844],[94.015,109.444],[94.643,110.204],[93.251,113.512],[96.145,112.17],[96.457,112.549],[96.837,113.211],[95.351,115.958],[95.64,116.309],[93.733,118.29],[96.145,116.921],[94.476,119.182],[99.895,116.851],[101.499,119.0],[99.548,121.049],[101.902,119.491],[102.15,119.793],[101.043,122.861],[103.058,120.985],[99.645,125.355],[101.76,123.632],[105.996,124.568],[106.458,125.134],[105.527,128.218],[107.379,126.446],[107.532,126.634],[106.811,129.951],[106.954,130.113],[105.278,132.071],[109.339,128.855],[112.188,132.247],[113.104,133.373],[113.165,133.448],[111.352,135.332],[112.717,136.987],[116.009,136.946],[118.218,139.659],[118.522,140.033],[119.055,140.687],[117.579,142.851],[118.361,143.795],[122.648,145.009],[124.072,146.949],[124.833,147.875],[123.788,150.334],[128.848,152.79],[130.365,154.541],[130.517,154.727],[129.714,157.463],[135.21,160.45],[136.671,162.231],[141.86,168.553],[142.697,169.572],[148.514,176.641],[154.799,184.366]]};
+
+/* ===== PETA LOKASI (Leaflet + OpenStreetMap) ===== */
+let KM=null,KMK=null;
+function hasilMap(){
+  const p=ST[reg],n=RG[reg].n,box=$('kmap');
+  $('kmap-t').textContent='Lokasi Simulasi: '+n;
+  const ok=Number.isFinite(p.Lat)&&Number.isFinite(p.Lon);
+  $('kmap-i').textContent=ok?`Lintang ${f(p.Lat,4)}° · Bujur ${f(p.Lon,4)}° · Elevasi ${f(p.Alt,0)} m dpl`:'';
+  $('kmap-n').textContent='Sumber peta: © kontributor OpenStreetMap'+((reg==='SIM'&&RG.SIM.geo===false)?'. Koordinat file unggahan belum diketahui (memakai nilai bawaan); ubah Lintang dan Bujur di tab Simulasi Tanam.':'');
+  if(typeof L==='undefined'){
+    box.innerHTML='<div class="err" style="margin:12px">Peta tidak dapat dimuat. Periksa koneksi internet.</div>';
+    return;
+  }
+  if(!ok) return;
+  if(!KM){
+    box.innerHTML='';
+    KM=L.map('kmap',{scrollWheelZoom:false});
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(KM);
+  }
+  KM.invalidateSize();
+  KM.setView([p.Lat,p.Lon],10);
+  if(KMK) KMK.remove();
+  const c=col(reg);
+  KMK=L.circleMarker([p.Lat,p.Lon],{radius:9,color:'#fff',weight:2,fillColor:c,fillOpacity:.95})
+    .addTo(KM).bindTooltip(n,{permanent:true,direction:'top',offset:[0,-9]});
+}
+
+/* ===== KALIBRASI & VALIDASI (hasil script R: kalibrasi_validasi_dua_lokasi.R) ===== */
+const KV_SK=['Bawaan model','Terpisah','Gabungan'];
+const KV_LK=['Banyuwangi','Karawang'];
+const KV_COL={obs:'#9aa39d','Bawaan model':'#e08a00','Terpisah':'#1b6ca8','Gabungan':'#b3261e'};
+let kvSk='Gabungan';
+const kf=(x,d=3,s=false)=>x==null?'–':(s&&x>0?'+':'')+x.toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
+const kvRows=(l,s)=>KV.obs.filter(r=>r[0]===l&&(s==null||r[1]===s));
+
+function kvChart(id,cfg){
+  if(CHS[id]) CHS[id].destroy();
+  CHS[id]=new Chart($(id),cfg);
+}
+
+function kalval(){
+  Chart.defaults.color=css('--mut');
+  Chart.defaults.borderColor=css('--bd');
+
+  const parRows=KV.par.map(p=>`<tr><td>${p[0]}</td><td>${kf(p[1],2)}</td><td>${kf(p[2],3)}</td><td>${kf(p[3],3)}</td><td>${kf(p[4],2)}</td><td>${kf(p[5],2)}</td><td>${kf(p[6],2)}</td></tr>`).join('');
+  const stRows=KV.st.map(s=>`<tr><td>${s[0]}</td><td>${s[1]}</td><td>${s[2]}</td><td>${s[3]}</td><td>${kf(s[4])}</td><td>${kf(s[5],1)}</td><td>${kf(s[6])}</td><td>${kf(s[7],3,true)}</td><td>${kf(s[8],2)}</td><td>${kf(s[9],2)}</td></tr>`).join('');
+
+  $('kv').innerHTML=`
+  <div style="margin:30px 0 14px;padding-top:18px;border-top:1px solid var(--bd)">
+    <h2 style="margin:0 0 4px">Informasi Tambahan: Kalibrasi &amp; Validasi Model</h2>
+    <p class="lead">Perbandingan hasil biji kering (ton BK/ha) observasi dan simulasi di Banyuwangi dan Karawang, tahun 2014–2018. Tahun 2014–2016 dipakai untuk kalibrasi dan 2017–2018 untuk validasi. Parameter tanaman yang dikalibrasi: RUE, km, dan kg.</p>
+  </div>
+
+  <div class="grid g2" style="margin-bottom:14px">
+    <div class="card" style="grid-column:1/-1">
+      <div class="chart-bar"><b>Parameter hasil kalibrasi</b></div>
+      <div class="tw"><table>
+        <tr><th>Skenario</th><th>RUE (g/MJ)</th><th>km</th><th>kg</th><th>nRMSE kal. Banyuwangi (%)</th><th>nRMSE kal. Karawang (%)</th><th>Skor gabungan</th></tr>
+        <tr><td>Bawaan model (Banyuwangi)</td><td>1,50</td><td>0,015</td><td>0,528</td><td>–</td><td>–</td><td>–</td></tr>
+        <tr><td>Bawaan model (Karawang)</td><td>1,00</td><td>0,015</td><td>0,288</td><td>–</td><td>–</td><td>–</td></tr>
+        ${parRows}
+      </table></div>
+      <p class="lead" style="margin-top:10px;font-size:12.5px">Parameter terbaik untuk Banyuwangi sama dengan parameter gabungan. nRMSE kalibrasi dihitung dari tahun 2014–2016.</p>
+    </div>
+  </div>
+
+  <div class="grid g2" style="margin-bottom:14px">
+    ${KV_LK.map((l,i)=>`
+    <div class="card">
+      <div class="chart-bar"><b>Hasil biji kering per tahun: ${l}</b></div>
+      <div class="cv-lg"><canvas id="kv-b${i}"></canvas></div>
+    </div>`).join('')}
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <div class="chart-bar">
+      <b>Simulasi vs observasi (garis putus-putus = 1:1)</b>
+      <div class="seg" id="kv-seg">${KV_SK.map(s=>`<button class="${s===kvSk?'on':''}" data-ks="${s}" type="button">${s}</button>`).join('')}</div>
+    </div>
+    <div class="grid g2">
+      ${KV_LK.map((l,i)=>`
+      <div>
+        <div id="kv-sl${i}" style="font-size:12.5px;color:var(--mut);margin-bottom:6px"></div>
+        <div class="cv-lg"><canvas id="kv-s${i}"></canvas></div>
+      </div>`).join('')}
+    </div>
+  </div>
+
+  <div class="grid g2" style="margin-bottom:14px">
+    <div class="card">
+      <div class="chart-bar"><b>Trade-off antar lokasi (tiap titik = satu kombinasi parameter)</b></div>
+      <div class="cv-lg"><canvas id="kv-t"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="chart-bar"><b>Statistik kalibrasi dan validasi</b></div>
+      <div class="tw" style="max-height:340px;overflow:auto"><table>
+        <tr><th>Lokasi</th><th>Skenario</th><th>Tahap</th><th>n</th><th>RMSE</th><th>nRMSE (%)</th><th>MAE</th><th>Bias</th><th>r</th><th>R²</th></tr>
+        ${stRows}
+      </table></div>
+      <p class="lead" style="margin-top:10px;font-size:12.5px">r dan R² tidak dihitung pada tahap validasi karena hanya ada 2 data (n &lt; 3). Bias = simulasi − observasi.</p>
+    </div>
+  </div>`;
+
+  /* Batang per lokasi */
+  KV_LK.forEach((l,i)=>{
+    const g=kvRows(l,'Gabungan');
+    const lab=g.map(r=>[String(r[2]),r[3]==='Kalibrasi'?'Kal':'Val']);
+    const ds=[{label:'Observasi',data:g.map(r=>r[4]),backgroundColor:KV_COL.obs}].concat(
+      KV_SK.map(s=>({label:s,data:kvRows(l,s).map(r=>r[5]),backgroundColor:KV_COL[s]})));
+    kvChart('kv-b'+i,{type:'bar',data:{labels:lab,datasets:ds},options:{
+      responsive:true,maintainAspectRatio:false,animation:false,
+      plugins:{legend:{labels:{boxWidth:11,usePointStyle:true}},
+        tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${kf(c.parsed.y,2)} ton BK/ha`}}},
+      scales:{x:{grid:{display:false}},y:{beginAtZero:true,max:2.5,title:{display:true,text:'Biji (ton BK/ha)'}}}}});
+  });
+
+  kvScatter();
+
+  /* Trade-off */
+  const hi=(a,b,label,color,style,rad)=>({label,data:[{x:a,y:b}],backgroundColor:color,borderColor:color,pointStyle:style,pointRadius:rad,pointHoverRadius:rad+2});
+  const par=KV.par;
+  kvChart('kv-t',{type:'scatter',data:{datasets:[
+    {label:'Semua kombinasi',data:KV.kb.map(p=>({x:p[0],y:p[1]})),backgroundColor:'#8a948d66',pointRadius:3},
+    hi(par[0][4],par[0][5],'Terbaik Banyuwangi = Gabungan','#b3261e','rectRot',9),
+    hi(par[1][4],par[1][5],'Terbaik Karawang','#2e7d32','rect',7)
+  ]},options:{responsive:true,maintainAspectRatio:false,animation:false,
+    interaction:{mode:'nearest',intersect:true},
+    plugins:{legend:{labels:{boxWidth:11,usePointStyle:true}},
+      tooltip:{callbacks:{label:c=>`${c.dataset.label}: (${kf(c.parsed.x,2)}%; ${kf(c.parsed.y,2)}%)`}}},
+    scales:{x:{title:{display:true,text:'nRMSE kalibrasi Banyuwangi (%)'}},
+            y:{title:{display:true,text:'nRMSE kalibrasi Karawang (%)'}}}}});
+
+  document.querySelectorAll('#kv-seg [data-ks]').forEach(b=>b.onclick=()=>{
+    kvSk=b.dataset.ks;
+    document.querySelectorAll('#kv-seg [data-ks]').forEach(x=>x.classList.toggle('on',x===b));
+    kvScatter();
+  });
+}
+
+function kvScatter(){
+  const yearLabels={id:'kvYear',afterDatasetsDraw(c){
+    const x=c.ctx;x.save();x.fillStyle=css('--mut');x.font='11px system-ui';x.textAlign='center';
+    c.data.datasets.forEach((d,di)=>{
+      if(!d.years) return;
+      c.getDatasetMeta(di).data.forEach((p,i)=>x.fillText(d.years[i],p.x,p.y-9));
+    });x.restore();}};
+  KV_LK.forEach((l,i)=>{
+    const r=kvRows(l,kvSk);
+    const o=r.map(a=>a[4]),s=r.map(a=>a[5]);
+    const all=o.concat(s);
+    const pad=(Math.max(...all)-Math.min(...all))*.1;
+    const lo=Math.min(...all)-pad,hi=Math.max(...all)+pad;
+    const n=r.length,mean=a=>a.reduce((p,q)=>p+q,0)/a.length;
+    const rmse=Math.sqrt(mean(r.map(a=>(a[5]-a[4])**2)));
+    const bias=mean(r.map(a=>a[5]-a[4]));
+    const mo=mean(o),ms=mean(s);
+    const rr=r.length<3?null:r.reduce((p,a)=>p+(a[4]-mo)*(a[5]-ms),0)/Math.sqrt(r.reduce((p,a)=>p+(a[4]-mo)**2,0)*r.reduce((p,a)=>p+(a[5]-ms)**2,0));
+    const val=r.filter(a=>a[3]==='Validasi');
+    const nv=100*Math.sqrt(mean(val.map(a=>(a[5]-a[4])**2)))/mean(val.map(a=>a[4]));
+    $('kv-sl'+i).innerHTML=`<b style="color:var(--tx)">${l} – ${kvSk}</b><br>RMSE ${kf(rmse)} · Bias ${kf(bias,3,true)} · r ${kf(rr,2)} (n=${n}) · nRMSE validasi ${kf(nv,1)}%`;
+    const pt=t=>{const q=r.filter(a=>a[3]===t);return {data:q.map(a=>({x:a[4],y:a[5]})),years:q.map(a=>a[2])}};
+    kvChart('kv-s'+i,{type:'scatter',plugins:[yearLabels],data:{datasets:[
+      {label:'Kalibrasi',...pt('Kalibrasi'),backgroundColor:'#1b6ca8',pointRadius:6},
+      {label:'Validasi',...pt('Validasi'),backgroundColor:'#b3261e',pointRadius:6},
+      {label:'1:1',type:'line',data:[{x:lo,y:lo},{x:hi,y:hi}],borderColor:css('--mut'),borderDash:[5,4],borderWidth:1.5,pointRadius:0}
+    ]},options:{responsive:true,maintainAspectRatio:false,animation:false,
+      plugins:{legend:{labels:{boxWidth:11,usePointStyle:true}},
+        tooltip:{callbacks:{label:c=>`Obs ${kf(c.parsed.x)} · Sim ${kf(c.parsed.y)}`}}},
+      scales:{x:{min:lo,max:hi,title:{display:true,text:'Observasi (ton BK/ha)'}},
+              y:{min:lo,max:hi,title:{display:true,text:'Simulasi (ton BK/ha)'}}}}});
   });
 }
 
@@ -1476,31 +1709,150 @@ function uRes(){
   ch('u-c',o.HST,[{label:'KAT',data:o.kat,borderColor:c}],{y:'m³/m³',t:'Kadar Air Tanah'});
 }
 
+function applyUpload(rows,label,meta={}){
+  const s=$('us');
+  try{
+    const w=parseW(rows);
+    D._upl=w;
+    RG.SIM={
+      n:label.replace(/\.[^.]+$/,'')||'Simulasi Kustom',
+      c:'--c3',
+      geo:!!meta.geo,
+      p:{Lat:meta.Lat??-6,Lon:meta.Lon??107,Alt:meta.Alt??50,KATawal:.42,KL:.45,TLP:.20,Zr:600,runoff:.05,U:10,tu_matang:1247.5,tgl:w.start}
+    };
+    ST.SIM=S0('SIM');
+    reg='SIM';
+    const n=w.t.length,im=['radiasi','RH','angin','suhu','CH'].map((k,i)=>w.imp[i]?`${k} (${w.imp[i]})`:'').filter(Boolean);
+    s.innerHTML=`<div class="card" style="margin-top:12px">✅ <b>${label}</b> berhasil dimuat: ${n} hari (${dt(new Date(Date.parse(w.start)))} → ${dt(new Date(Date.parse(w.start)+(n-1)*864e5))}).${im.length?' Sel kosong diisi rerata (CH: 0): '+im.join(', ')+'.':''}<br><span style="color:var(--mut);font-size:13px">Sesuaikan parameter lintang, elevasi, dan tanah di bawah atau langsung melalui tab Simulasi Tanam.</span></div>`;
+    upl();
+    return true;
+  }catch(err){
+    s.innerHTML=`<div class="err" style="margin-top:12px">${err.message}</div>`;
+    return false;
+  }
+}
+
 $('fu').onchange=async e=>{
   const file=e.target.files[0];
   if(!file) return;
-  const s=$('us');
+  let rows;
   try{
-    let rows;
     if(/\.csv$/i.test(file.name)) rows=csvRows(await file.text());
     else{
       const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
       rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true});
     }
-    const w=parseW(rows);
-    D._upl=w;
-    RG.SIM={
-      n:file.name.replace(/\.[^.]+$/,'')||'Simulasi Kustom',
-      c:'--c3',
-      p:{Lat:-6,Alt:50,KATawal:.42,KL:.45,TLP:.20,Zr:600,runoff:.05,U:10,tu_matang:1247.5,tgl:w.start}
-    };
-    ST.SIM=S0('SIM');
-    reg='SIM';
-    const n=w.t.length,im=['radiasi','RH','angin','suhu','CH'].map((k,i)=>w.imp[i]?`${k} (${w.imp[i]})`:'').filter(Boolean);
-    s.innerHTML=`<div class="card" style="margin-top:12px">✅ <b>${file.name}</b> berhasil dimuat: ${n} hari (${dt(new Date(Date.parse(w.start)))} → ${dt(new Date(Date.parse(w.start)+(n-1)*864e5))}).${im.length?' Sel kosong diisi rerata (CH: 0): '+im.join(', ')+'.':''}<br><span style="color:var(--mut);font-size:13px">Sesuaikan parameter lintang, elevasi, dan tanah di bawah atau langsung melalui tab Simulasi Tanam.</span></div>`;
-    upl();
   }catch(err){
-    s.innerHTML=`<div class="err" style="margin-top:12px">${err.message}</div>`;
+    $('us').innerHTML=`<div class="err" style="margin-top:12px">${err.message}</div>`;
+    return;
+  }
+  applyUpload(rows,file.name);
+};
+
+/* ===== PORTAL DATA CUACA OPEN-METEO ===== */
+const OM={rows:null,lat:null,lon:null,elev:null,name:'',s:'',e:''};
+const omMax=new Date(Date.now()-5*864e5).toISOString().slice(0,10);
+$('om-s').max=omMax;$('om-e').max=omMax;
+const omMsg=(h,err)=>{$('om-out').innerHTML=`<div class="${err?'err':'card'}" style="margin-top:12px">${h}</div>`};
+const omPlace=r=>[r.name,r.admin1,r.country].filter(Boolean).join(', ');
+
+$('om-search').onclick=async()=>{
+  const q=$('om-q').value.trim();
+  if(!q) return;
+  const box=$('om-places');
+  box.innerHTML='<small style="color:var(--mut)">Mencari…</small>';
+  try{
+    const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&language=id&format=json&name='+encodeURIComponent(q));
+    const j=await r.json();
+    if(!j.results||!j.results.length){box.innerHTML='<small style="color:var(--mut)">Lokasi tidak ditemukan. Isi lintang dan bujur secara manual.</small>';return;}
+    box.innerHTML=j.results.map((x,i)=>`<button type="button" data-p="${i}">${omPlace(x)} (${x.latitude.toFixed(3)}, ${x.longitude.toFixed(3)})</button>`).join('');
+    box.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{
+      const x=j.results[b.dataset.p];
+      $('om-lat').value=x.latitude;$('om-lon').value=x.longitude;
+      OM.name=x.name;
+      box.innerHTML=`<small style="color:var(--mut)">Dipilih: <b>${omPlace(x)}</b></small>`;
+    });
+  }catch(err){
+    box.innerHTML='<small style="color:var(--mut)">Pencarian lokasi gagal (cek koneksi internet). Isi lintang dan bujur secara manual.</small>';
+  }
+};
+$('om-q').onkeydown=e=>{if(e.key==='Enter') $('om-search').click()};
+$('om-lat').oninput=$('om-lon').oninput=()=>{OM.name=''};
+
+function omDaily(h){
+  const by={};
+  h.time.forEach((t,i)=>{
+    const d=t.slice(0,10);
+    (by[d]=by[d]||{t:[],rh:[],u:[],p:[],r:[]});
+    [['t','temperature_2m'],['rh','relative_humidity_2m'],['u','wind_speed_10m'],['p','precipitation'],['r','shortwave_radiation']]
+      .forEach(([k,v])=>{if(h[v][i]!=null) by[d][k].push(h[v][i])});
+  });
+  const mean=a=>a.length<20?null:a.reduce((x,y)=>x+y,0)/a.length;
+  const sum=a=>a.length<20?null:a.reduce((x,y)=>x+y,0);
+  const rd=(v,n)=>v==null?null:Math.round(v*10**n)/10**n;
+  return Object.keys(by).sort().map(d=>{
+    const x=by[d],r=sum(x.r);
+    /* W/m² rata-rata per jam × 3600 s / 1e6 = MJ/m² per hari */
+    return [d,rd(r==null?null:r*0.0036,2),rd(mean(x.rh),1),rd(mean(x.u),2),rd(mean(x.t),2),rd(sum(x.p),1)];
+  });
+}
+
+$('om-go').onclick=async()=>{
+  const lat=parseFloat($('om-lat').value),lon=parseFloat($('om-lon').value);
+  const a=$('om-s').value,b=$('om-e').value;
+  if(!(lat>=-90&&lat<=90)||!(lon>=-180&&lon<=180)) return omMsg('Lintang (−90 sampai 90) dan bujur (−180 sampai 180) belum valid.',1);
+  if(!a||!b) return omMsg('Isi tanggal mulai dan tanggal akhir.',1);
+  const nd=Math.round((Date.parse(b)-Date.parse(a))/864e5)+1;
+  if(nd<30) return omMsg('Rentang minimal 30 hari (syarat model).',1);
+  if(nd>366) return omMsg('Rentang maksimal 366 hari per pengambilan.',1);
+  if(b>omMax) return omMsg('Tanggal akhir terlalu baru. Data tersedia sampai '+omMax+'.',1);
+  const btn=$('om-go');btn.disabled=true;btn.textContent='Mengambil data…';
+  try{
+    const url='https://archive-api.open-meteo.com/v1/archive?latitude='+lat+'&longitude='+lon+'&start_date='+a+'&end_date='+b+
+      '&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation,shortwave_radiation&wind_speed_unit=ms&timezone=auto';
+    const r=await fetch(url);
+    const j=await r.json();
+    if(!r.ok||j.error) throw Error(j.reason||('HTTP '+r.status));
+    const rows=omDaily(j.hourly);
+    Object.assign(OM,{rows,lat,lon,elev:j.elevation,s:a,e:b});
+    const col=i=>rows.map(x=>x[i]).filter(v=>v!=null);
+    const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN;
+    const kosong=rows.reduce((n,x)=>n+x.slice(1).filter(v=>v==null).length,0);
+    omMsg(`
+      <b>✅ ${rows.length} hari berhasil diambil</b> (${a} → ${b}) · elevasi grid ${f(j.elevation??0,0)} m dpl · zona waktu ${j.timezone||'-'}<br>
+      <span style="color:var(--mut);font-size:13px">Rerata suhu ${f(avg(col(4)),1)} °C · RH ${f(avg(col(2)),0)}% · angin ${f(avg(col(3)),1)} m/s · radiasi ${f(avg(col(1)),1)} MJ/m²/hari · total CH ${f(col(5).reduce((x,y)=>x+y,0),0)} mm${kosong?` · ${kosong} sel kosong (akan diisi rerata saat diunggah)`:''}</span>
+      <div style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="om-csv" type="button">⬇ Unduh CSV</button>
+        <button class="btn" id="om-xls" type="button">⬇ Unduh Excel (.xlsx)</button>
+        <button class="btn pri" id="om-use" type="button">Pakai Data Ini Langsung →</button>
+      </div>
+      <div class="tw"><table>
+        <tr>${COLS.map(c=>`<th>${c}</th>`).join('')}</tr>
+        ${rows.slice(0,6).map(x=>`<tr>${x.map(v=>`<td>${v==null?'':v}</td>`).join('')}</tr>`).join('')}
+        <tr><td colspan="6" style="text-align:center;color:var(--mut)">… ${rows.length-6} baris lainnya</td></tr>
+      </table></div>`);
+    const fn=`openmeteo_${lat}_${lon}_${a}_${b}`;
+    $('om-csv').onclick=()=>{
+      const t=[COLS.join(',')].concat(OM.rows.map(x=>x.map(v=>v==null?'':v).join(','))).join('\n');
+      const l=document.createElement('a');
+      l.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv;charset=utf-8'}));
+      l.download=fn+'.csv';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),2000);
+    };
+    $('om-xls').onclick=()=>{
+      const wb=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([COLS,...OM.rows]),'cuaca');
+      XLSX.writeFile(wb,fn+'.xlsx');
+    };
+    $('om-use').onclick=()=>{
+      const label=OM.name?`${OM.name} (Open-Meteo)`:`Open-Meteo ${lat}, ${lon}`;
+      if(applyUpload([COLS,...OM.rows],label,{Lat:lat,Lon:lon,Alt:Math.round(OM.elev??50),geo:true})){
+        const t=$('ures');if(t) t.scrollIntoView({behavior:'smooth',block:'start'});
+      }
+    };
+  }catch(err){
+    omMsg('Gagal mengambil data dari Open-Meteo: '+err.message+'. Cek koneksi internet atau coba rentang tanggal lain.',1);
+  }finally{
+    btn.disabled=false;btn.textContent='Ambil Data Cuaca';
   }
 };
 
