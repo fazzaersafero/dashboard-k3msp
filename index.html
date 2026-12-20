@@ -647,13 +647,16 @@ footer{
         <div><label for="om-s">Tanggal mulai</label><input id="om-s" type="date" value="2025-05-01"></div>
         <div><label for="om-e">Tanggal akhir</label><input id="om-e" type="date" value="2025-09-30"></div>
       </div>
+      <label style="display:flex;gap:7px;align-items:center;margin-top:12px;font-size:13px;cursor:pointer">
+        <input type="checkbox" id="om-env-on" checked style="width:auto;margin:0"> Ambil juga parameter tanah &amp; lingkungan otomatis (SoilGrids, ERA5-Land, DEM)
+      </label>
       <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <button class="btn pri" id="om-go" type="button">Ambil Data Cuaca</button>
         <small style="color:var(--mut)">Rentang 30–366 hari. Data tersedia sampai sekitar 5 hari sebelum hari ini.</small>
       </div>
       <div id="om-out"></div>
       <p style="margin:12px 0 0;color:var(--mut);font-size:12.5px">
-        Sumber: <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:var(--ac)">Open-Meteo Historical Weather API</a> (reanalisis ERA5/ERA5-Land, bukan pengamatan stasiun; resolusi sekitar 9–25 km sehingga curah hujan dan angin bisa berbeda dari data stasiun terdekat). Data hourly diagregasi menjadi harian: suhu, RH, dan angin = rerata; CH = jumlah; radiasi Rs = jumlah radiasi gelombang pendek (MJ/m²/hari). Angin 10 m dalam m/s, sesuai default tinggi angin model.
+        Sumber: <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:var(--ac)">Open-Meteo Historical Weather API</a> (reanalisis ERA5/ERA5-Land, bukan pengamatan stasiun; resolusi sekitar 9–25 km sehingga curah hujan dan angin bisa berbeda dari data stasiun terdekat). Data hourly diagregasi menjadi harian: suhu, RH, dan angin = rerata; CH = jumlah; radiasi Rs = jumlah radiasi gelombang pendek (MJ/m²/hari), dipakai langsung tanpa konversi Ångström. Angin 10 m dalam m/s, sesuai default tinggi angin model. Parameter tanah diperkirakan dari <a href="https://www.isric.org/explore/soilgrids" target="_blank" rel="noopener" style="color:var(--ac)">SoilGrids 2.0</a> (ISRIC, 250 m), sehingga sifatnya perkiraan awal, bukan hasil pengukuran lapang.
       </p>
     </div>
 
@@ -666,7 +669,7 @@ footer{
         </table>
       </div>
       <p style="margin:10px 0;color:var(--mut);font-size:13.5px">
-        Baris 1 berisi nama kolom (huruf besar/kecil dan urutan bebas). Tanggal berurutan dan cukup sampai HST akhir kedelai sekitar 75–100 hari setelah tanam. Kolom lama penyinaran dipakai sebagai radiasi Rs (MJ/m²/hari). Satuan: <b>RH %</b>, <b>suhu °C</b>, <b>CH mm</b>. Sel kosong otomatis diisi rerata & CH diisi 0.
+        Baris 1 berisi nama kolom (huruf besar/kecil dan urutan bebas). Tanggal berurutan dan cukup sampai HST akhir kedelai sekitar 75–100 hari setelah tanam. Kolom lama penyinaran diisi dalam <b>jam/hari</b> dan dikonversi otomatis menjadi radiasi Rs (MJ/m²/hari) dengan rumus Ångström (Rs = (0,25 + 0,50·n/N)·Ra). Jika file sudah berisi radiasi dalam MJ/m²/hari (misalnya unduhan Open-Meteo), nilainya dipakai langsung. Satuan: <b>RH %</b>, <b>suhu °C</b>, <b>CH mm</b>. Sel kosong otomatis diisi rerata & CH diisi 0.
       </p>
       <input type="file" id="fu" accept=".xlsx,.xls,.csv">
     </div>
@@ -762,6 +765,23 @@ const PR0=[
 const PR=PR0.map(r=>{const s=r.reduce((a,b)=>a+b);return r.map(x=>x/s)});
 const LAI0=.12,WB0=2.50,WA0=1.20,WP0=0;
 
+/* Konstanta tanaman. Karawang & Banyuwangi tetap memakai nilai di atas (tidak diubah).
+   Wilayah kustom (SIM) memakai konstanta yang sama dengan script R kalibrasi. */
+const CL={KC,PR,LAI0,WB0,WA0,biji:.73*1.15};
+const PR_R=[
+  [.3800,.2000,.4200,.0000],
+  [.4100,.2200,.3700,.0000],
+  [.4200,.2900,.2900,.0000],
+  [.4300,.3200,.2500,.0000],
+  [.4300,.4700,.1000,.0000],
+  [.4158,.4554,.1089,.0198],
+  [.3700,.4900,.0700,.0700],
+  [.0000,.0000,.0000,1.0000]
+].map(r=>{const s=r.reduce((a,b)=>a+b);return r.map(x=>x/s)});
+const CR={KC:[.40,1.10,.60],PR:PR_R,LAI0:.0144,WB0:.36,WA0:.12,biji:.70/.87}; /* biji: rasio biji/polong 0,70, kadar air 13% */
+/* Parameter tanaman bawaan wilayah kustom (skenario Gabungan hasil kalibrasi) */
+const SIM_CROP={k:.687,sla:400,rue:1.00,kg:.29,km:.015,tu_matang:1247.5,coef_Ic:.25,Ic_maks:1.50,alpha:3.5,reset_hujan:5.0};
+
 /* Pengelompokan Parameter: Tanaman vs Lingkungan */
 const PS_PLANT=[
   ['rue','RUE (g/MJ)',.05],
@@ -800,7 +820,7 @@ const INFO={
   tinggi_angin:'Tinggi anemometer (m); kecepatan angin dikonversi ke ketinggian standar 2 m untuk rumus Penman-Monteith.',
   k:'Koefisien ekstingsi cahaya kanopi: menentukan fraksi radiasi yang ditangkap daun (1 − exp(−k·LAI)).',
   sla:'Specific Leaf Area (cm²/g): luas daun spesifik per satuan bobot kering daun untuk mengonversi biomassa daun menjadi LAI.',
-  rue:'Radiation Use Efficiency (g/MJ): efisiensi konversi radiasi tertahan menjadi biomassa tanaman.',
+  rue:'Radiation Use Efficiency (g/MJ): efisiensi konversi radiasi tertahan menjadi biomassa tanaman. Bawaan wilayah kustom 1,0 (hasil kalibrasi).',
   tb:'Suhu dasar perkembangan (°C): di bawah suhu ini akumulasi thermal unit harian bernilai nol.',
   tu_matang:'Ambang kumulatif thermal unit Fase-8 (°C·hari) untuk mencapai masak fisiologis (standar kedelai: 1247,5–1380,0 °C·hari).',
   kg:'Koefisien respirasi pertumbuhan: fraksi asimilat yang dipakai untuk sintesis jaringan baru.',
@@ -834,7 +854,7 @@ const TEAM=[
 /* ===== MESIN SIMULASI TANAMAN KEDELAI ===== */
 function sim(r,p){
   const w=D[r],N=w.t.length,st=Date.parse(w.start);
-  const TU=getTU(p);
+  const TU=getTU(p),C=r==='SIM'?CR:CL;
   if(TU.some((x,i)=>!Number.isFinite(x)||x<=0||(i>0&&x<=TU[i-1])))
     return{err:'Ambang thermal unit harus terdiri dari 8 nilai kumulatif yang meningkat (TU masak > 799,5).'};
   if(!(p.TLP>=0&&p.KATawal>=p.TLP&&p.KATawal<=p.KL&&p.KL<1&&p.KL>p.TLP))
@@ -868,15 +888,19 @@ function sim(r,p){
     const dr=1+.033*Math.cos(2*Math.PI*J/365),de=.409*Math.sin(2*Math.PI*J/365-1.39);
     const ws=Math.acos(Math.max(-1,Math.min(1,-Math.tan(phi)*Math.tan(de))));
     const Ra=(1440/Math.PI)*.082*dr*(ws*Math.sin(phi)*Math.sin(de)+Math.cos(phi)*Math.cos(de)*Math.sin(ws));
+    if(w.radSrc==='sun'){ /* lama penyinaran (jam) -> Rs (MJ/m²/hari), rumus Ångström seperti script R */
+      const Nd=24/Math.PI*ws;
+      Rs[i]=(.25+.50*(Nd>0?Math.min(1,Math.max(0,w.rad[j]/Nd)):0))*Ra;
+    }
     const Rso=(.75+2e-5*p.Alt)*Ra,es=.6108*Math.exp(17.27*T/(T+237.3)),ea_=RH/100*es,Dl=4098*es/(T+237.3)**2;
     const gm=.000665*101.3*((293-.0065*p.Alt)/293)**5.26;
     const Rn=.77*Rs[i]-4.903e-9*(T+273.16)**4*(.34-.14*Math.sqrt(Math.max(ea_,0)))*Math.max(0,1.35*(Rso>0?Math.min(1,Rs[i]/Rso):0)-.35);
     const u2=w.u[j]*4.87/Math.log(67.8*p.tinggi_angin-5.42);
     ETo[i]=Math.max(0,(.408*Dl*Rn+gm*(900/(T+273))*u2*(es-ea_))/(Dl+gm*(1+.34*u2)));
-    etc[i]=KC[KCM[fi[i]-1]-1]*ETo[i];
+    etc[i]=C.KC[KCM[fi[i]-1]-1]*ETo[i];
   }
 
-  lai[0]=LAI0; wd[0]=LAI0*1e4/p.sla; wb[0]=WB0; wa[0]=WA0; wp[0]=WP0; wt[0]=wd[0]+WB0+WA0+WP0;
+  lai[0]=C.LAI0; wd[0]=C.LAI0*1e4/p.sla; wb[0]=C.WB0; wa[0]=C.WA0; wp[0]=WP0; wt[0]=wd[0]+C.WB0+C.WA0+WP0;
   S[0]=p.KATawal*p.Zr; kat[0]=p.KATawal;
   wdf[0]=Math.min(1,Math.max(0,(p.KATawal-p.TLP)/(p.KL-p.TLP)));
 
@@ -903,7 +927,7 @@ function sim(r,p){
     const Ba=p.rue*Rs[i]*(1-Math.exp(-p.k*ll))*wdf[i],Bn=Ba*(1-p.kg),Q10=2**((T-20)/10);
     const Wl=[wd[i-1],wb[i-1],wa[i-1],wp[i-1]];
     const nw=Wl.map((x,q)=>{
-      const al=Bn*PR[fi[i]-1][q];
+      const al=Bn*C.PR[fi[i]-1][q];
       return x+al-Math.min(p.km*Q10*x,Math.max(0,x+al));
     });
     [wd[i],wb[i],wa[i],wp[i]]=nw;
@@ -917,7 +941,7 @@ function sim(r,p){
   const kp={
     hari:n,
     polong:polongTon[n-1],
-    bijiEst:polongTon[n-1]*0.73*1.15,
+    bijiEst:polongTon[n-1]*C.biji,
     hi:totalTon[n-1]>0?(polongTon[n-1]/totalTon[n-1])*100:0,
     total:totalTon[n-1],
     laiMax:Math.max(...lai),
@@ -1713,17 +1737,20 @@ function applyUpload(rows,label,meta={}){
   const s=$('us');
   try{
     const w=parseW(rows);
+    /* 'sun' = lama penyinaran (jam), 'mj' = radiasi MJ/m²/hari. File unduhan Open-Meteo memakai kolom yang sama berisi MJ,
+       jadi bila rerata > 12,5 (mustahil untuk jam penyinaran) dianggap MJ. */
+    w.radSrc=meta.rad||(w.rad.reduce((x,y)=>x+y,0)/w.rad.length>12.5?'mj':'sun');
     D._upl=w;
     RG.SIM={
       n:label.replace(/\.[^.]+$/,'')||'Simulasi Kustom',
       c:'--c3',
       geo:!!meta.geo,
-      p:{Lat:meta.Lat??-6,Lon:meta.Lon??107,Alt:meta.Alt??50,KATawal:.42,KL:.45,TLP:.20,Zr:600,runoff:.05,U:10,tu_matang:1247.5,tgl:w.start}
+      p:{...SIM_CROP,Lat:meta.Lat??-6,Lon:meta.Lon??107,Alt:meta.Alt??50,KATawal:.42,KL:.45,TLP:.20,Zr:600,runoff:.05,U:10,tgl:w.start,...(meta.env||{})}
     };
     ST.SIM=S0('SIM');
     reg='SIM';
     const n=w.t.length,im=['radiasi','RH','angin','suhu','CH'].map((k,i)=>w.imp[i]?`${k} (${w.imp[i]})`:'').filter(Boolean);
-    s.innerHTML=`<div class="card" style="margin-top:12px">✅ <b>${label}</b> berhasil dimuat: ${n} hari (${dt(new Date(Date.parse(w.start)))} → ${dt(new Date(Date.parse(w.start)+(n-1)*864e5))}).${im.length?' Sel kosong diisi rerata (CH: 0): '+im.join(', ')+'.':''}<br><span style="color:var(--mut);font-size:13px">Sesuaikan parameter lintang, elevasi, dan tanah di bawah atau langsung melalui tab Simulasi Tanam.</span></div>`;
+    s.innerHTML=`<div class="card" style="margin-top:12px">✅ <b>${label}</b> berhasil dimuat: ${n} hari (${dt(new Date(Date.parse(w.start)))} → ${dt(new Date(Date.parse(w.start)+(n-1)*864e5))}).${w.radSrc==='mj'?' Kolom radiasi dibaca sebagai MJ/m²/hari (dipakai langsung).':' Kolom lama penyinaran dibaca sebagai jam/hari dan dikonversi dengan rumus Ångström.'}${im.length?' Sel kosong diisi rerata (CH: 0): '+im.join(', ')+'.':''}<br><span style="color:var(--mut);font-size:13px">${meta.env?'Parameter tanah (KL, TLP, KAT awal, runoff, U) diisi otomatis dari SoilGrids/ERA5-Land sebagai perkiraan awal. Periksa dan sesuaikan di bawah bila ada data lapang.':'Sesuaikan parameter lintang, elevasi, dan tanah di bawah atau langsung melalui tab Simulasi Tanam.'}</span></div>`;
     upl();
     return true;
   }catch(err){
@@ -1797,6 +1824,149 @@ function omDaily(h){
   });
 }
 
+/* ===== PARAMETER TANAH & LINGKUNGAN OTOMATIS ===== */
+const SG_DEPTHS=[['0-5cm',5],['5-15cm',10],['15-30cm',15],['30-60cm',30]]; /* lapisan 0–60 cm, bobot = tebal (cm) */
+const TEX_ID={'sand':'pasir','loamy sand':'pasir berlempung','sandy loam':'lempung berpasir','loam':'lempung','silt loam':'lempung berdebu','silt':'debu','sandy clay loam':'lempung liat berpasir','clay loam':'lempung berliat','silty clay loam':'lempung liat berdebu','sandy clay':'liat berpasir','silty clay':'liat berdebu','clay':'liat'};
+/* REW (mm) = nilai tengah rentang FAO-56 Tabel 19; kelas yang tidak ada di tabel didekati kelas terdekat */
+const TEX_REW={'sand':4.5,'loamy sand':6,'sandy loam':8,'loam':9,'silt loam':9.5,'silt':9.5,'sandy clay loam':8,'clay loam':9.5,'silty clay loam':9.5,'sandy clay':9.5,'silty clay':10,'clay':10};
+const TEX_HSG={'sand':'A','loamy sand':'A','sandy loam':'A','loam':'B','silt loam':'B','silt':'B','sandy clay loam':'C','clay loam':'D','silty clay loam':'D','sandy clay':'D','silty clay':'D','clay':'D'};
+
+function usdaClass(sa,si,cl){
+  if(si+1.5*cl<15) return 'sand';
+  if(si+1.5*cl>=15&&si+2*cl<30) return 'loamy sand';
+  if((cl>=7&&cl<20&&sa>52&&si+2*cl>=30)||(cl<7&&si<50&&si+2*cl>=30)) return 'sandy loam';
+  if(cl>=7&&cl<27&&si>=28&&si<50&&sa<=52) return 'loam';
+  if((si>=50&&cl>=12&&cl<27)||(si>=50&&si<80&&cl<12)) return 'silt loam';
+  if(si>=80&&cl<12) return 'silt';
+  if(cl>=20&&cl<35&&si<28&&sa>45) return 'sandy clay loam';
+  if(cl>=27&&cl<40&&sa>20&&sa<=45) return 'clay loam';
+  if(cl>=27&&cl<40&&sa<=20) return 'silty clay loam';
+  if(cl>=35&&sa>45) return 'sandy clay';
+  if(cl>=40&&si>=40) return 'silty clay';
+  if(cl>=40&&sa<=45&&si<40) return 'clay';
+  return 'loam';
+}
+
+/* Saxton & Rawls (2006): S, C pecahan (0–1), OM dalam % */
+function saxtonRawls(S,C,OM){
+  const t15=-0.024*S+0.487*C+0.006*OM+0.005*S*OM-0.013*C*OM+0.068*S*C+0.031;
+  const t33=-0.251*S+0.195*C+0.011*OM+0.006*S*OM-0.027*C*OM+0.452*S*C+0.299;
+  return{tlp:t15+(0.14*t15-0.02),kl:t33+(1.283*t33*t33-0.374*t33-0.015)};
+}
+
+async function fetchJ(url,ms=30000){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+  try{
+    const r=await fetch(url,{signal:c.signal});
+    if(!r.ok) throw Error('HTTP '+r.status);
+    return await r.json();
+  }catch(e){
+    throw Error(e.name==='AbortError'?'waktu habis':e.message);
+  }finally{clearTimeout(t)}
+}
+
+async function omEnvRun(lat,lon,start){
+  const show=h=>{const b=$('om-env');if(b) b.innerHTML=h};
+  const use=$('om-use');
+  if(use) use.disabled=true;
+  show('<small style="color:var(--mut)">⏳ Mengambil parameter tanah dan lingkungan (SoilGrids, ERA5-Land, DEM). Bisa 10–30 detik…</small>');
+  const vals={},rows=[],notes=[];
+  let tex=null,hsg=null,slope=null;
+
+  /* 1. SoilGrids: tekstur, bahan organik, kadar air pada 33 kPa dan 1500 kPa.
+        Jika titik tertutup mask (area terbangun/perairan), cari titik terdekat yang punya data. */
+  try{
+    const sgFetch=async(la,lo)=>{
+      const q=new URLSearchParams({lon:lo,lat:la,value:'mean'});
+      ['sand','silt','clay','soc','wv0033','wv1500'].forEach(p=>q.append('property',p));
+      SG_DEPTHS.forEach(d=>q.append('depth',d[0]));
+      const j=await fetchJ('https://rest.isric.org/soilgrids/v2.0/properties/query?'+q);
+      const layers=((j.properties||{}).layers)||[],L={};let nn=0;
+      layers.forEach(l=>{L[l.name]={};(l.depths||[]).forEach(d=>{const v=(d.values||{}).mean;L[l.name][d.label]=v;if(Number.isFinite(v)) nn++})});
+      return{L,nn,nl:layers.length};
+    };
+    const hasTex=L=>['sand','silt','clay'].every(n=>SG_DEPTHS.some(([lb])=>Number.isFinite((L[n]||{})[lb])));
+    const offs=[[0,0],[.01,0],[-.01,0],[0,.01],[0,-.01],[.025,0],[-.025,0],[0,.025],[0,-.025]];
+    let got=null,dist=0,diag='',err=null;
+    for(let i=0;i<offs.length;i++){
+      const [dy,dx]=offs[i];
+      if(i>0) show(`<small style="color:var(--mut)">⏳ Titik asal tidak punya data tanah, mencari titik terdekat (${i}/${offs.length-1})…</small>`);
+      let r;
+      try{ r=await sgFetch(lat+dy,lon+dx); }
+      catch(e){ if(i===0) throw e; err=e.message; break; }
+      diag=`${r.nl} layer, ${r.nn} nilai terisi`;
+      if(hasTex(r.L)){ got=r; dist=Math.hypot(dy*111.32,dx*111.32*Math.cos(lat*Math.PI/180)); break; }
+    }
+    if(!got) throw Error('tidak ada data tanah di titik ini maupun sekitarnya (±2,8 km). Respons SoilGrids: '+diag+(err?'; pencarian dihentikan karena '+err+' (SoilGrids membatasi sekitar 5 permintaan per menit)':'')+'. Kemungkinan area terbangun/perairan');
+    const L=got.L;
+    const wavg=n=>{let a=0,w=0;SG_DEPTHS.forEach(([lb,wt])=>{const v=(L[n]||{})[lb];if(Number.isFinite(v)){a+=v*wt;w+=wt}});return w?a/w:null};
+    const sa=wavg('sand'),si=wavg('silt'),cl=wavg('clay'),oc=wavg('soc');
+    const S=sa/10,Si=si/10,C=cl/10,OMo=oc==null?null:oc/100*1.724;
+    tex=usdaClass(S,Si,C);hsg=TEX_HSG[tex];
+    let kl=wavg('wv0033'),tlp=wavg('wv1500');
+    kl=kl==null?null:kl/1000;tlp=tlp==null?null:tlp/1000;
+    let src='SoilGrids wv0033 dan wv1500, rerata tertimbang 0–60 cm';
+    if(!(kl>.05&&kl<.7&&tlp>.01&&tlp<kl)){
+      const sr=saxtonRawls(S/100,C/100,OMo==null?2:OMo);
+      kl=sr.kl;tlp=sr.tlp;
+      src='Saxton & Rawls (2006) dari pasir, liat, bahan organik SoilGrids 0–60 cm';
+    }
+    vals.KL=+kl.toFixed(3);vals.TLP=+tlp.toFixed(3);
+    vals.U=TEX_REW[tex];
+    if(dist>0) rows.push(['Titik data tanah',f(dist,1)+' km dari koordinat','Titik asal tidak punya nilai di SoilGrids (area terbangun/perairan); dipakai titik terdekat yang punya data, jadi tanah sebenarnya bisa berbeda']);
+    rows.push(['Tekstur tanah 0–60 cm',`${TEX_ID[tex]} (pasir ${f(S,0)}%, debu ${f(Si,0)}%, liat ${f(C,0)}%)`,'SoilGrids 2.0, kelas USDA']);
+    rows.push(['Kapasitas lapang (KL)',f(vals.KL,3)+' m³/m³',src]);
+    rows.push(['Titik layu permanen (TLP)',f(vals.TLP,3)+' m³/m³',src]);
+    rows.push(['Evaporasi tahap 1 (U)',f(vals.U,1)+' mm','FAO-56 Tabel 19 (REW), kelas '+TEX_ID[tex]]);
+  }catch(e){
+    notes.push('SoilGrids gagal diambil ('+e.message+'). KL, TLP, U, dan runoff memakai nilai bawaan; isi manual di panel parameter bila ada data tanah lapang.');
+  }
+
+  /* 2. Kemiringan lahan dari DEM (Open-Meteo Elevation API) */
+  try{
+    const d=0.01,la=[lat,lat+d,lat-d,lat,lat],lo=[lon,lon,lon,lon+d,lon-d];
+    const e=await fetchJ('https://api.open-meteo.com/v1/elevation?latitude='+la.join(',')+'&longitude='+lo.join(','),15000);
+    const z=e.elevation,dy=d*111320,dx=dy*Math.cos(lat*Math.PI/180);
+    slope=100*Math.hypot((z[3]-z[4])/(2*dx),(z[1]-z[2])/(2*dy));
+  }catch(e){
+    notes.push('Kemiringan lahan tidak dapat diambil ('+e.message+'): dianggap datar untuk perkiraan runoff.');
+  }
+  if(hsg){
+    const base={A:.02,B:.04,C:.07,D:.10}[hsg],add=slope==null||slope<2?0:slope<8?.02:.05;
+    vals.runoff=+Math.min(.3,base+add).toFixed(2);
+    rows.push(['Fraksi runoff',f(vals.runoff,2),`Perkiraan kasar: kelompok hidrologi tanah ${hsg}${slope==null?'':', kemiringan '+f(slope,1)+'%'}`]);
+  }
+
+  /* 3. Kadar air tanah awal dari ERA5-Land pada tanggal tanam */
+  try{
+    const u='https://archive-api.open-meteo.com/v1/archive?latitude='+lat+'&longitude='+lon+'&start_date='+start+'&end_date='+start+
+      '&hourly=soil_moisture_0_to_7cm,soil_moisture_7_to_28cm,soil_moisture_28_to_100cm&timezone=auto';
+    const h=(await fetchJ(u,20000)).hourly;
+    const m=k=>{const a=(h[k]||[]).filter(Number.isFinite);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
+    const l1=m('soil_moisture_0_to_7cm'),l2=m('soil_moisture_7_to_28cm'),l3=m('soil_moisture_28_to_100cm');
+    if(l1==null||l2==null||l3==null) throw Error('data kosong');
+    const raw=(l1*7+l2*21+l3*32)/60;
+    const lo=(vals.TLP??.20),hi=(vals.KL??.45);
+    vals.KATawal=+Math.min(hi,Math.max(lo,raw)).toFixed(3);
+    rows.push(['KAT awal',f(vals.KATawal,3)+' m³/m³','ERA5-Land (Open-Meteo), rerata 0–60 cm pada tanggal tanam'+(vals.KATawal!==+raw.toFixed(3)?', dibatasi ke rentang TLP–KL':'')]);
+  }catch(e){
+    notes.push('Kadar air tanah awal tidak dapat diambil ('+e.message+'): KAT awal memakai nilai bawaan.');
+  }
+
+  rows.push(['Elevasi',f(OM.elev??0,0)+' m dpl','Open-Meteo (grid DEM), sudah terisi otomatis']);
+  rows.push(['Tidak diubah','Zr 600 mm, TU masak, koefisien tanaman','Bergantung varietas/praktik budidaya; tetap memakai nilai model']);
+
+  OM.env=Object.keys(vals).length?{vals,rows}:null;
+  show(`<div class="sec-lbl" style="margin-bottom:6px">Parameter tanah &amp; lingkungan otomatis (perkiraan awal)</div>
+    <div class="tw"><table>
+      <tr><th>Parameter</th><th>Nilai</th><th style="text-align:left">Sumber / metode</th></tr>
+      ${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td style="text-align:left;white-space:normal;min-width:260px">${r[2]}</td></tr>`).join('')}
+    </table></div>
+    ${notes.length?`<div class="err" style="margin-top:8px">${notes.join('<br>')}</div>`:''}
+    ${OM.env?'':'<p style="margin:8px 0 0;color:var(--mut);font-size:12.5px">Tidak ada parameter yang berhasil diambil, jadi nilai bawaan dipakai.</p>'}`);
+  if(use) use.disabled=false;
+}
+
 $('om-go').onclick=async()=>{
   const lat=parseFloat($('om-lat').value),lon=parseFloat($('om-lon').value);
   const a=$('om-s').value,b=$('om-e').value;
@@ -1814,7 +1984,7 @@ $('om-go').onclick=async()=>{
     const j=await r.json();
     if(!r.ok||j.error) throw Error(j.reason||('HTTP '+r.status));
     const rows=omDaily(j.hourly);
-    Object.assign(OM,{rows,lat,lon,elev:j.elevation,s:a,e:b});
+    Object.assign(OM,{rows,lat,lon,elev:j.elevation,s:a,e:b,env:null});
     const col=i=>rows.map(x=>x[i]).filter(v=>v!=null);
     const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN;
     const kosong=rows.reduce((n,x)=>n+x.slice(1).filter(v=>v==null).length,0);
@@ -1824,13 +1994,14 @@ $('om-go').onclick=async()=>{
       <div style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn" id="om-csv" type="button">⬇ Unduh CSV</button>
         <button class="btn" id="om-xls" type="button">⬇ Unduh Excel (.xlsx)</button>
-        <button class="btn pri" id="om-use" type="button">Pakai Data Ini Langsung →</button>
+        <button class="btn pri" id="om-use" type="button">Jalankan Simulasi Tanam →</button>
       </div>
       <div class="tw"><table>
         <tr>${COLS.map(c=>`<th>${c}</th>`).join('')}</tr>
         ${rows.slice(0,6).map(x=>`<tr>${x.map(v=>`<td>${v==null?'':v}</td>`).join('')}</tr>`).join('')}
         <tr><td colspan="6" style="text-align:center;color:var(--mut)">… ${rows.length-6} baris lainnya</td></tr>
-      </table></div>`);
+      </table></div>
+      <div id="om-env" style="margin-top:12px"></div>`);
     const fn=`openmeteo_${lat}_${lon}_${a}_${b}`;
     $('om-csv').onclick=()=>{
       const t=[COLS.join(',')].concat(OM.rows.map(x=>x.map(v=>v==null?'':v).join(','))).join('\n');
@@ -1841,14 +2012,16 @@ $('om-go').onclick=async()=>{
     $('om-xls').onclick=()=>{
       const wb=XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([COLS,...OM.rows]),'cuaca');
+      if(OM.env) XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Parameter','Nilai','Sumber / metode'],...OM.env.rows]),'parameter_lingkungan');
       XLSX.writeFile(wb,fn+'.xlsx');
     };
     $('om-use').onclick=()=>{
       const label=OM.name?`${OM.name} (Open-Meteo)`:`Open-Meteo ${lat}, ${lon}`;
-      if(applyUpload([COLS,...OM.rows],label,{Lat:lat,Lon:lon,Alt:Math.round(OM.elev??50),geo:true})){
+      if(applyUpload([COLS,...OM.rows],label,{rad:'mj',Lat:lat,Lon:lon,Alt:Math.round(OM.elev??50),geo:true,env:OM.env?OM.env.vals:null})){
         const t=$('ures');if(t) t.scrollIntoView({behavior:'smooth',block:'start'});
       }
     };
+    if($('om-env-on').checked) omEnvRun(lat,lon,a);
   }catch(err){
     omMsg('Gagal mengambil data dari Open-Meteo: '+err.message+'. Cek koneksi internet atau coba rentang tanggal lain.',1);
   }finally{
