@@ -447,31 +447,39 @@ tr:last-child td{border-bottom:0}
 .team-sec{margin-top:26px}
 .team-grid{
   display:grid;
-  grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
-  gap:10px;
+  grid-template-columns:repeat(auto-fill,minmax(190px,1fr));
+  gap:8px;
+}
+.team-lbl{
+  font-size:11.5px;
+  font-weight:700;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  color:var(--mut);
+  margin:0 0 8px;
 }
 .member{
-  border-radius:16px;
-  padding:10px 13px;
+  border-radius:14px;
+  padding:7px 11px;
   display:flex;
   align-items:center;
-  gap:11px;
+  gap:9px;
 }
 .av{
-  width:36px;
-  height:36px;
+  width:28px;
+  height:28px;
   border-radius:50%;
   background:var(--ac-soft);
   border:1px solid var(--glass-bd);
   color:var(--ac);
   font-weight:700;
-  font-size:13px;
+  font-size:11px;
   display:grid;
   place-items:center;
   flex-shrink:0;
 }
-.member b{display:block;font-size:13.5px;line-height:1.25}
-.member small{color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}
+.member b{display:block;font-size:12px;line-height:1.25;font-weight:600}
+.member small{color:var(--mut);font-size:11px;font-variant-numeric:tabular-nums}
 
 .err{
   background:rgba(192,57,43,.12);
@@ -608,6 +616,9 @@ th,td{border-bottom-color:var(--solid-bd)}
           <p class="lead">Model Simulasi Pertanian • Paralel 2 Kelompok 3 — Departemen Geofisika dan Meteorologi, IPB University</p>
         </div>
       </div>
+      <div class="team-lbl">Dosen Pembimbing</div>
+      <div class="team-grid" id="dosen-list" style="margin-bottom:16px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))"></div>
+      <div class="team-lbl">Anggota</div>
       <div class="team-grid" id="team-list"></div>
     </div>
   </section>
@@ -913,6 +924,12 @@ const INFO={
   reset_hujan:'Ambang hujan terinfiltrasi (mm/hari) yang membasahi kembali permukaan tanah dan mereset evaporasi tahap 1.'
 };
 
+/* Dosen Pembimbing */
+const DOSEN=[
+  {nama:'Dr. Ir. Impron, M.Agr.Sc.',ini:'DI'},
+  {nama:'Yon Sugiarto, S.Si., M.Sc.',ini:'YS'}
+];
+
 /* Anggota Kelompok & NIM */
 const TEAM=[
   {nama:'Zaskia Anandina',nim:'G2401241004'},
@@ -1077,6 +1094,7 @@ function ch(id,lab,ds,o={}){
 const kpi=(l,v,s,cls='')=>`<div class="card kpi ${cls}"><small>${l}</small><b>${v}</b><span>${s||''}</span></div>`;
 const fullKpis=k=>
   kpi('Biomassa Polong Akhir',f(k.polong)+' ton/ha','ton BK/ha pada '+k.hari+' HST','accent-pod')+
+  kpi('Estimasi Biji Kering Panen',f(k.bijiEst)+' ton/ha','konversi nisbah polong-biji standar')+
   kpi('Total Biomassa Tanaman',f(k.total)+' ton/ha','Harvest Index polong: '+f(k.hi,1)+'%')+
   kpi('Umur Panen',k.hari+' hari',dt(k.tanam)+' → '+dt(k.panen))+
   kpi('Indeks Luas Daun (LAI) Maks',f(k.laiMax)+' m²/m²','kerapatan kanopi puncak')+
@@ -1171,6 +1189,12 @@ function home(){
     </div>
     ${ik}
   `;
+
+  /* Render Dosen Pembimbing */
+  $('dosen-list').innerHTML=DOSEN.map(d=>`<div class="member">
+      <div class="av">${d.ini}</div>
+      <div><b>${d.nama}</b></div>
+    </div>`).join('');
 
   /* Render Anggota Kelompok & NIM */
   $('team-list').innerHTML=TEAM.map(m=>{
