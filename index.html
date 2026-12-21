@@ -582,6 +582,7 @@ th,td{border-bottom-color:var(--solid-bd)}
     <div class="grid g4" id="home-kpis" style="margin-bottom:16px"></div>
 
     <div class="grid home-main">
+      <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
       <!-- Fokus Grafik Polong -->
       <div class="card">
         <div class="card-hd">
@@ -592,6 +593,20 @@ th,td{border-bottom-color:var(--solid-bd)}
           </div>
         </div>
         <div class="cv-lg"><canvas id="c-home-pod"></canvas></div>
+      </div>
+
+      <!-- Sebaran Curah Hujan -->
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <span class="pill env">Iklim Musim Tanam</span>
+            <h2 style="margin:6px 0 2px">Sebaran Curah Hujan</h2>
+            <small style="color:var(--mut)">Curah hujan harian (mm/hari) dan akumulasinya sejak tanam hingga masak fisiologis</small>
+          </div>
+        </div>
+        <div class="env-grid" id="home-rain-st" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:12px"></div>
+        <div class="cv-lg"><canvas id="c-home-rain"></canvas></div>
+      </div>
       </div>
 
       <!-- Parameter Lingkungan dari Page Simulasi -->
@@ -707,19 +722,19 @@ th,td{border-bottom-color:var(--solid-bd)}
     <div id="kv"></div>
   </section>
 
-  <!-- ==================== 4. UNGGAH DATA ==================== -->
+  <!-- ==================== 4. DATA WILAYAH ==================== -->
   <section class="view" id="v-upload">
     <div class="page-head">
       <div>
-        <h1>Unggah Data Cuaca Wilayah Lain</h1>
-        <p class="lead">Unggah data cuaca harian (.xlsx, .xls, atau .csv) untuk disimulasikan dengan model tanaman kedelai.</p>
+        <h1>Data Wilayah</h1>
+        <p class="lead">Tambahkan data cuaca harian wilayah lain, ambil langsung dari Open-Meteo atau pakai file sendiri (.xlsx, .xls, atau .csv), lalu simulasikan dengan model tanaman kedelai.</p>
       </div>
     </div>
 
     <div class="card" style="margin-bottom:16px">
       <div class="card-hd" style="margin-bottom:6px;padding-bottom:8px">
         <div>
-          <b><span class="step">Langkah 1</span>Unduh Data Cuaca dari Open-Meteo</b><br>
+          <b><span class="step">Opsi A</span>Unduh Data Cuaca dari Open-Meteo</b><br>
           <small style="color:var(--mut)">Belum punya data cuaca? Ambil data harian untuk titik koordinat mana pun, lalu unduh atau langsung pakai di dashboard.</small>
         </div>
       </div>
@@ -748,7 +763,8 @@ th,td{border-bottom-color:var(--solid-bd)}
     </div>
 
     <div class="card">
-      <b><span class="step">Langkah 2</span>Format Kolom File &amp; Unggah</b>
+      <b><span class="step">Opsi B</span>Format Kolom &amp; Unggah File</b><br>
+      <small style="color:var(--mut)">Sudah punya data cuaca sendiri? Unggah file sesuai format berikut.</small>
       <div class="tw" style="margin-top:8px">
         <table>
           <tr><th>tanggal</th><th>lama penyinaran</th><th>rh</th><th>angin</th><th>suhu</th><th>ch</th></tr>
@@ -768,7 +784,7 @@ th,td{border-bottom-color:var(--solid-bd)}
         <div class="card-hd">
           <div>
             <h2>Nama Wilayah & Penyesuaian Parameter</h2>
-            <small style="color:var(--mut)">Data cuaca dan parameter wilayah unggahan otomatis terhubung ke Simulasi Tanam, Beranda, dan Hasil Simulasi</small>
+            <small style="color:var(--mut)">Data cuaca dan parameter wilayah ini otomatis terhubung ke Simulasi Tanam, Beranda, dan Hasil Simulasi</small>
           </div>
           <button class="btn pri" data-go="hasil">Lihat Semua Grafik di Hasil Simulasi →</button>
         </div>
@@ -788,7 +804,7 @@ th,td{border-bottom-color:var(--solid-bd)}
         </div>
       </div>
 
-      <h2 style="margin-bottom:10px">Ringkasan Hasil Simulasi Wilayah Unggahan</h2>
+      <h2 style="margin-bottom:10px">Ringkasan Hasil Simulasi Wilayah Ini</h2>
       <div class="grid g3" id="uk" style="margin-bottom:14px"></div>
       <div class="grid g2" id="uc"></div>
     </div>
@@ -1113,6 +1129,8 @@ function home(){
   if(o.err){
     $('home-err').innerHTML=`<div class="err">${o.err}</div>`;
     $('home-kpis').innerHTML='';
+    $('home-rain-st').innerHTML='';
+    if(CHS['c-home-rain']){CHS['c-home-rain'].destroy();delete CHS['c-home-rain'];}
   } else {
     $('home-err').innerHTML='';
     const k=o.kp;
@@ -1149,6 +1167,27 @@ function home(){
         grid:{drawOnChartArea:false},
         title:{display:true,text:'Laju Pengisian (kg/ha/hari)'}
       }
+    });
+  }
+
+  /* Sebaran curah hujan musim tanam */
+  if(!o.err){
+    const rn=o.ch,tot=rn.reduce((a,b)=>a+b,0),wet=rn.filter(v=>v>=1).length;
+    const mx=Math.max(...rn),mxh=o.HST[rn.indexOf(mx)];
+    let cum=0;const cumul=rn.map(v=>(cum+=v));
+    $('home-rain-st').innerHTML=
+      `<div class="env-box"><span>Total Hujan</span><b>${f(tot,0)} mm</b></div>`+
+      `<div class="env-box"><span>Hari Hujan (≥1 mm)</span><b>${wet} dari ${rn.length} hari</b></div>`+
+      `<div class="env-box"><span>Hujan Harian Maks</span><b>${f(mx,1)} mm (HST ${mxh})</b></div>`+
+      `<div class="env-box"><span>Rerata per Hari Hujan</span><b>${wet?f(tot/wet,1):'–'} mm</b></div>`;
+    ch('c-home-rain',o.HST,[
+      {label:'Curah hujan harian (mm)',type:'bar',data:rn,backgroundColor:'#1b6ca877',borderWidth:0,yAxisID:'y'},
+      {label:'Akumulasi (mm)',type:'line',data:cumul,borderColor:css('--ac'),borderWidth:2,yAxisID:'y1'}
+    ],{
+      type:'bar',
+      x:'Hari Setelah Tanam (HST)',
+      y:'Curah hujan (mm/hari)',
+      y1:{position:'right',beginAtZero:true,grid:{drawOnChartArea:false},title:{display:true,text:'Akumulasi (mm)'}}
     });
   }
 
@@ -1680,7 +1719,7 @@ function hasilMap(){
   $('kmap-t').textContent='Lokasi Simulasi: '+n;
   const ok=Number.isFinite(p.Lat)&&Number.isFinite(p.Lon);
   $('kmap-i').textContent=ok?`Lintang ${f(p.Lat,4)}° · Bujur ${f(p.Lon,4)}° · Elevasi ${f(p.Alt,0)} m dpl`:'';
-  $('kmap-n').textContent='Sumber peta: © OpenStreetMap'+((reg==='SIM'&&RG.SIM.geo===false)?'. Koordinat file unggahan belum diketahui (memakai nilai bawaan); ubah Lintang dan Bujur di tab Simulasi Tanam.':'');
+  $('kmap-n').textContent='Sumber peta: © OpenStreetMap'+((reg==='SIM'&&RG.SIM.geo===false)?'. Koordinat dari file belum diketahui (memakai nilai bawaan); ubah Lintang dan Bujur di tab Simulasi Tanam.':'');
   if(typeof L==='undefined'){
     box.innerHTML='<div class="err" style="margin:12px">Peta tidak dapat dimuat. Periksa koneksi internet.</div>';
     return;
@@ -1845,7 +1884,7 @@ function kvScatter(){
   });
 }
 
-/* ===== 5. UNGGAH DATA ===== */
+/* ===== 5. DATA WILAYAH ===== */
 const COLS=['tanggal','lama penyinaran','rh','angin','suhu','ch'];
 const num=v=>{const s=String(v??'').trim();return s===''?NaN:Number(s.replace(',','.'))};
 function pd(v){
@@ -2182,7 +2221,7 @@ $('om-go').onclick=async()=>{
     const kosong=rows.reduce((n,x)=>n+x.slice(1).filter(v=>v==null).length,0);
     omMsg(`
       <b>✅ ${rows.length} hari berhasil diambil</b> (${a} → ${b}) · elevasi grid ${f(j.elevation??0,0)} m dpl · zona waktu ${j.timezone||'-'}<br>
-      <span style="color:var(--mut);font-size:13px">Rerata suhu ${f(avg(col(4)),1)} °C · RH ${f(avg(col(2)),0)}% · angin ${f(avg(col(3)),1)} m/s · radiasi ${f(avg(col(1)),1)} MJ/m²/hari · total CH ${f(col(5).reduce((x,y)=>x+y,0),0)} mm${kosong?` · ${kosong} sel kosong (akan diisi rerata saat diunggah)`:''}</span>
+      <span style="color:var(--mut);font-size:13px">Rerata suhu ${f(avg(col(4)),1)} °C · RH ${f(avg(col(2)),0)}% · angin ${f(avg(col(3)),1)} m/s · radiasi ${f(avg(col(1)),1)} MJ/m²/hari · total CH ${f(col(5).reduce((x,y)=>x+y,0),0)} mm${kosong?` · ${kosong} sel kosong (akan diisi rerata saat data dimuat)`:''}</span>
       <div style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn" id="om-csv" type="button">⬇ Unduh CSV</button>
         <button class="btn" id="om-xls" type="button">⬇ Unduh Excel (.xlsx)</button>
@@ -2235,9 +2274,9 @@ $('sim-name').oninput=e=>{
 /* ===== ROUTING & EVENT LISTENERS ===== */
 const NAV=[
   ['home','Beranda'],
+  ['upload','Data Wilayah'],
   ['simulasi','Simulasi Tanam'],
-  ['hasil','Hasil Simulasi'],
-  ['upload','Unggah Data']
+  ['hasil','Hasil Simulasi']
 ];
 
 function go(v){
