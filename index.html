@@ -214,6 +214,11 @@ nav button{
 nav button:hover{background:var(--bg-soft);color:var(--tx)}
 nav button.on{color:var(--mut)}
 
+/* Warna kaca netral untuk pemilih wilayah (ikut tema terang/gelap) */
+:root{--sg-a:rgba(255,255,255,.97);--sg-b:rgba(243,248,243,.93)}
+:root[data-theme="dark"]{--sg-a:rgba(72,90,80,.97);--sg-b:rgba(54,68,60,.95)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--sg-a:rgba(72,90,80,.97);--sg-b:rgba(54,68,60,.95)}}
+
 /* Pill kaca (liquid glass) yang menyorot menu aktif, bisa digeser */
 .nav-glass{
   position:absolute;
@@ -236,6 +241,7 @@ nav button.on{color:var(--mut)}
 .nav-glass::after{
   content:"";
   position:absolute;
+  z-index:0;
   inset:0;
   border-radius:inherit;
   background:linear-gradient(180deg,rgba(255,255,255,.38) 0%,rgba(255,255,255,0) 48%);
@@ -254,6 +260,7 @@ nav button.on{color:var(--mut)}
 /* Salinan label berwarna putih di dalam pill; ikut tergeser sehingga teks berubah warna mengikuti pill */
 .nav-hl{
   position:absolute;
+  z-index:1;
   left:0;top:0;
   box-sizing:border-box;
   display:flex;
@@ -276,6 +283,25 @@ nav button.on{color:var(--mut)}
 @media (prefers-reduced-motion:reduce){
   .nav-glass,.nav-hl{transition:none!important}
 }
+
+/* Pemilih wilayah (Karawang / Banyuwangi / Simulasi Kustom) */
+.gseg{position:relative;isolation:isolate;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.gseg button{font-weight:550}
+.gseg button.on{background:none;box-shadow:none;color:var(--mut);font-weight:550}
+.gseg .nav-glass{
+  background:linear-gradient(165deg,var(--sg-a),var(--sg-b));
+  box-shadow:0 2px 8px rgba(20,36,26,.14),inset 0 1px 0 var(--glass-hi),inset 0 -1px 3px rgba(20,36,26,.06);
+}
+.gseg .nav-glass::after{background:linear-gradient(180deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,0) 50%)}
+.gseg .nav-glass.moving,
+.gseg .nav-glass.drag{
+  background:linear-gradient(165deg,color-mix(in srgb,var(--sg-a) 55%,transparent),color-mix(in srgb,var(--sg-b) 38%,transparent));
+  -webkit-backdrop-filter:blur(6px) saturate(1.8) brightness(1.06);
+  backdrop-filter:blur(6px) saturate(1.8) brightness(1.06);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.75),inset 0 3px 9px rgba(255,255,255,.55),0 10px 24px rgba(20,36,26,.20);
+}
+.gseg .nav-hl{padding:4px;gap:2px}
+.gseg .nav-hl span{border:0;padding:6px 15px;font-size:13.5px;font-weight:550;color:var(--tx)}
 
 main{max-width:1240px;margin:0 auto;padding:22px 18px 48px}
 .view{display:none}.view.on{display:block}
@@ -674,7 +700,7 @@ th,td{border-bottom-color:var(--solid-bd)}
         <h1>Pemodelan Pertumbuhan & Produksi Kedelai</h1>
         <p class="lead">Simulasi biomassa polong kedelai berbasis neraca air tanah, akumulasi <i>thermal unit</i>, dan efisiensi pemanfaatan radiasi (RUE).</p>
       </div>
-      <div class="seg" id="home-rt"></div>
+      <div class="seg gseg" id="home-rt"></div>
     </div>
 
     <div id="home-err"></div>
@@ -799,7 +825,7 @@ th,td{border-bottom-color:var(--solid-bd)}
         <p class="lead">Seluruh grafik output dinamika pertumbuhan tanaman, neraca air tanah, evapotranspirasi, dan perkembangan <i>thermal unit</i>.</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <div class="seg" id="res-rt"></div>
+        <div class="seg gseg" id="res-rt"></div>
         <button class="btn" id="dl-all" type="button" title="Unduh seluruh 7 grafik dalam format PNG">⬇ Unduh Seluruh Grafik</button>
         <button class="btn" data-go="simulasi">← Atur Parameter</button>
       </div>
@@ -1217,7 +1243,7 @@ const fullKpis=k=>
   kpi('Curah Hujan / ETa Musim',f(k.ch,0)+' / '+f(k.eta,0)+' mm','suplai hujan vs evapotranspirasi aktual');
 
 function renderRegionSeg(elId){
-  $(elId).innerHTML=RL().map(r=>`<button class="${r===reg?'on':''}" data-r="${r}">${RG[r].n}</button>`).join('');
+  glassBar($(elId),RL().map(r=>[r,RG[r].n]),reg,{attr:'r',snapOnEnter:true,pick:k=>{reg=k;go(view);}});
 }
 
 /* ===== 1. RENDER BERANDA ===== */
@@ -2378,32 +2404,61 @@ const NAV=[
   ['hasil','Hasil Simulasi']
 ];
 
-/* ===== NAVIGASI: PILL KACA (LIQUID GLASS) YANG BISA DIGESER ===== */
-const navEl=$('nav');
+/* ===== PILL KACA (LIQUID GLASS) YANG BISA DIGESER: dipakai menu utama dan pemilih wilayah ===== */
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let NG=null,NH=null,GX=null,navDrag=null,navSuppress=false;
+const GBARS=[];
+let SEG_SNAP=false;
 
-function buildNav(){
-  navEl.innerHTML=
-    `<div class="nav-glass" aria-hidden="true"><div class="nav-hl">${NAV.map(([k,l])=>`<span>${l}</span>`).join('')}</div></div>`+
-    NAV.map(([k,l])=>`<button type="button" data-go="${k}">${l}</button>`).join('');
-  NG=navEl.querySelector('.nav-glass');
-  NH=navEl.querySelector('.nav-hl');
-  GX=null;
+/* items: [[kunci,label],...]; o: {attr:'go'|'r', pick:fn(kunci), snapOnEnter:bool} */
+function glassBar(el,items,active,o){
+  let g=el._g;
+  const sig=items.map(i=>i[0]+':'+i[1]).join('|');
+  if(!g||g.sig!==sig){
+    el.innerHTML=
+      `<div class="nav-glass" aria-hidden="true"><div class="nav-hl">${items.map(i=>`<span>${i[1]}</span>`).join('')}</div></div>`+
+      items.map(i=>`<button type="button" data-${o.attr}="${i[0]}">${i[1]}</button>`).join('');
+    g=el._g=g||{drag:null,suppress:false,bound:false};
+    g.sig=sig;
+    g.NG=el.querySelector('.nav-glass');
+    g.NH=el.querySelector('.nav-hl');
+    g.GX=null;
+    if(!GBARS.includes(el)) GBARS.push(el);
+    if(!g.bound){bindGlassDrag(el);g.bound=true;}
+  }
+  g.items=items;g.o=o;g.active=active;
+  const btns=glassBtns(el);
+  btns.forEach(b=>{
+    const on=b.dataset[o.attr]===active;
+    b.classList.toggle('on',on);
+    if(on) b.setAttribute('aria-current','true'); else b.removeAttribute('aria-current');
+  });
+  const b=btns.find(x=>x.dataset[o.attr]===active);
+  if(!b) return;
+  if(!el.offsetParent){g.GX=null;return;}   /* elemen tersembunyi: tempatkan saat tampil nanti */
+  placeGlass(el,b.offsetLeft,b.offsetTop,b.offsetWidth,b.offsetHeight,(g.GX==null||(o.snapOnEnter&&SEG_SNAP))?'snap':'move');
 }
-const navBtns=()=>[...navEl.querySelectorAll('button[data-go]')];
+const glassBtns=el=>[...el.querySelectorAll('button[data-'+el._g.o.attr+']')];
 
 /* mode: 'snap' = langsung tanpa animasi, 'move' = meluncur dengan efek cair, 'drag' = mengikuti jari/kursor */
-function placeGlass(x,y,w,h,mode){
+function placeGlass(el,x,y,w,h,mode){
+  const g=el._g,NG=g.NG,NH=g.NH;
   if(mode==='snap') NG.classList.add('no-anim');
   NG.style.width=w+'px';
   NG.style.height=h+'px';
   NG.style.transform=`translate(${x}px,${y}px)`;
-  NH.style.width=navEl.clientWidth+'px';
+  /* Salinan label harus tersusun persis seperti tombol aslinya. Satu baris: jangan dibungkus
+     (lebar kontainer berupa angka pecahan sehingga item terakhir bisa terdorong turun). */
+  if(new Set(glassBtns(el).map(b=>b.offsetTop)).size<=1){
+    NH.style.flexWrap='nowrap';
+    NH.style.width='max-content';
+  }else{
+    NH.style.flexWrap='wrap';
+    NH.style.width=el.clientWidth+'px';
+  }
   NH.style.transform=`translate(${-x}px,${-y}px)`;
   if(mode==='snap'){void NG.offsetWidth;NG.classList.remove('no-anim');}
-  if(mode==='move'&&GX!=null&&!reduceMotion){
-    const d=Math.abs(x-GX);
+  if(mode==='move'&&g.GX!=null&&!reduceMotion){
+    const d=Math.abs(x-g.GX);
     if(d>2){
       NG.classList.add('moving');
       clearTimeout(NG._t);
@@ -2413,85 +2468,85 @@ function placeGlass(x,y,w,h,mode){
         {duration:620,easing:'cubic-bezier(.3,.8,.4,1)'});
     }
   }
-  GX=x;
+  g.GX=x;
 }
+function glassResync(el){
+  const g=el._g;
+  if(!g||!el.offsetParent) return;
+  const b=glassBtns(el).find(x=>x.classList.contains('on'));
+  if(b) placeGlass(el,b.offsetLeft,b.offsetTop,b.offsetWidth,b.offsetHeight,'snap');
+}
+const glassResyncAll=()=>GBARS.forEach(glassResync);
+addEventListener('resize',glassResyncAll);
+addEventListener('load',glassResyncAll);
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(glassResyncAll);
 
-function syncNav(v){
-  if(!navEl.querySelector('.nav-glass')) buildNav();
-  const first=GX==null;
-  navBtns().forEach(b=>{
-    const on=b.dataset.go===v;
-    b.classList.toggle('on',on);
-    if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+/* Geser pill dengan mouse atau jari; pilihan berpindah saat dilepas */
+function bindGlassDrag(el){
+  const g=el._g;
+  el.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'&&e.button!==0) return;
+    const rows=new Set(glassBtns(el).map(b=>b.offsetTop));
+    g.drag={x0:e.clientX,id:e.pointerId,on:false,ok:rows.size===1,target:null};
   });
-  const b=navBtns().find(x=>x.dataset.go===v);
-  if(b) placeGlass(b.offsetLeft,b.offsetTop,b.offsetWidth,b.offsetHeight,first?'snap':'move');
+  el.addEventListener('pointermove',e=>{
+    const s=g.drag;
+    if(!s||!s.ok||e.pointerId!==s.id) return;
+    if(!s.on){
+      if(Math.abs(e.clientX-s.x0)<6) return;
+      s.on=true;
+      try{el.setPointerCapture(e.pointerId)}catch(_){}
+      g.NG.classList.add('drag');
+    }
+    const bs=glassBtns(el),px=e.clientX-el.getBoundingClientRect().left;
+    const mid=b=>b.offsetLeft+b.offsetWidth/2;
+    const best=bs.reduce((a,b)=>Math.abs(px-mid(b))<Math.abs(px-mid(a))?b:a);
+    const last=bs[bs.length-1];
+    const x=Math.max(bs[0].offsetLeft,Math.min(last.offsetLeft+last.offsetWidth-best.offsetWidth,px-best.offsetWidth/2));
+    s.target=best.dataset[g.o.attr];
+    placeGlass(el,x,best.offsetTop,best.offsetWidth,best.offsetHeight,'drag');
+  });
+  const end=()=>{
+    const s=g.drag;
+    g.drag=null;
+    if(!s||!s.on) return;
+    g.NG.classList.remove('drag');
+    g.suppress=true;
+    setTimeout(()=>{g.suppress=false},80);
+    if(s.target&&s.target!==g.active) g.o.pick(s.target);
+    else glassBar(el,g.items,g.active,g.o);
+  };
+  el.addEventListener('pointerup',end);
+  el.addEventListener('pointercancel',end);
+  /* Setelah digeser, abaikan klik susulan agar tidak memicu tombol di bawah kursor */
+  el.addEventListener('click',e=>{if(g.suppress){e.stopPropagation();e.preventDefault();}},true);
+  /* Panah kiri/kanan untuk pengguna keyboard */
+  el.addEventListener('keydown',e=>{
+    if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight') return;
+    const j=g.items.findIndex(i=>i[0]===g.active)+(e.key==='ArrowRight'?1:-1);
+    if(j<0||j>=g.items.length) return;
+    e.preventDefault();
+    g.o.pick(g.items[j][0]);
+    const nb=glassBtns(el)[j];
+    if(nb) nb.focus();
+  });
 }
-function navResync(){
-  const b=navBtns().find(x=>x.classList.contains('on'));
-  if(b&&NG) placeGlass(b.offsetLeft,b.offsetTop,b.offsetWidth,b.offsetHeight,'snap');
-}
-addEventListener('resize',navResync);
-addEventListener('load',navResync);
-if(document.fonts&&document.fonts.ready) document.fonts.ready.then(navResync);
 
 function navGoTo(t){
   if(view==='simulasi'&&t==='hasil') reg='SIM';
   go(t);
   scrollTo(0,0);
 }
-
-/* Geser pill dengan mouse atau jari; halaman berpindah saat dilepas */
-navEl.addEventListener('pointerdown',e=>{
-  if(e.pointerType==='mouse'&&e.button!==0) return;
-  const rows=new Set(navBtns().map(b=>b.offsetTop));
-  navDrag={x0:e.clientX,id:e.pointerId,on:false,ok:rows.size===1,target:null};
-});
-navEl.addEventListener('pointermove',e=>{
-  const s=navDrag;
-  if(!s||!s.ok||e.pointerId!==s.id) return;
-  if(!s.on){
-    if(Math.abs(e.clientX-s.x0)<6) return;
-    s.on=true;
-    try{navEl.setPointerCapture(e.pointerId)}catch(_){}
-    NG.classList.add('drag');
-  }
-  const bs=navBtns(),px=e.clientX-navEl.getBoundingClientRect().left;
-  const mid=b=>b.offsetLeft+b.offsetWidth/2;
-  const best=bs.reduce((a,b)=>Math.abs(px-mid(b))<Math.abs(px-mid(a))?b:a);
-  const last=bs[bs.length-1];
-  const x=Math.max(bs[0].offsetLeft,Math.min(last.offsetLeft+last.offsetWidth-best.offsetWidth,px-best.offsetWidth/2));
-  s.target=best.dataset.go;
-  placeGlass(x,best.offsetTop,best.offsetWidth,best.offsetHeight,'drag');
-});
-function navEnd(){
-  const s=navDrag;
-  navDrag=null;
-  if(!s||!s.on) return;
-  NG.classList.remove('drag');
-  navSuppress=true;
-  setTimeout(()=>{navSuppress=false},80);
-  if(s.target&&s.target!==view) navGoTo(s.target); else syncNav(view);
-}
-navEl.addEventListener('pointerup',navEnd);
-navEl.addEventListener('pointercancel',navEnd);
-/* Setelah digeser, abaikan klik susulan agar tidak memicu menu di bawah kursor */
-navEl.addEventListener('click',e=>{if(navSuppress){e.stopPropagation();e.preventDefault();}},true);
-/* Panah kiri/kanan untuk pengguna keyboard */
-navEl.addEventListener('keydown',e=>{
-  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight') return;
-  const j=NAV.findIndex(n=>n[0]===view)+(e.key==='ArrowRight'?1:-1);
-  if(j<0||j>=NAV.length) return;
-  e.preventDefault();
-  navGoTo(NAV[j][0]);
-  navBtns()[j].focus();
-});
+const navEl=$('nav');
+const syncNav=v=>glassBar(navEl,NAV,v,{attr:'go',pick:navGoTo});
 
 function go(v){
+  const entering=v!==view;
   view=v;
   document.querySelectorAll('.view').forEach(el=>el.classList.toggle('on',el.id==='v-'+v));
   syncNav(v);
-  ({home,simulasi,hasil,upload:upl})[v]();
+  SEG_SNAP=entering;
+  try{ ({home,simulasi,hasil,upload:upl})[v](); } finally { SEG_SNAP=false; }
   try{location.hash=v}catch(e){}
 }
 
