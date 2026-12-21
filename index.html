@@ -127,9 +127,35 @@ header{
   position:sticky;
   top:env(safe-area-inset-top,0px);
   z-index:20;
-  border-width:0 0 1px 0;
+  border:0;
   border-radius:0;
+  background:none;
+  box-shadow:none;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
 }
+/* Blur progresif (gaya iOS): paling atas paling blur, makin ke bawah makin jernih.
+   Beberapa lapisan dengan kekuatan blur dan mask gradasi berbeda ditumpuk. */
+.pblur{
+  position:absolute;
+  inset:-24px 0 -28px 0;
+  z-index:0;
+  pointer-events:none;
+  /* Warna dasar hijau: campuran warna aksen dan latar, otomatis menyesuaikan tema terang/gelap */
+  --hdr-tint:color-mix(in srgb,var(--ac) 48%,var(--bg));
+  background:linear-gradient(to bottom,
+    color-mix(in srgb,var(--hdr-tint) 88%,transparent) 0%,
+    color-mix(in srgb,var(--hdr-tint) 60%,transparent) 55%,
+    transparent 100%);
+}
+.pblur span{position:absolute;inset:0}
+.pblur span:nth-child(1){-webkit-backdrop-filter:blur(0.5px);backdrop-filter:blur(0.5px);-webkit-mask-image:linear-gradient(to bottom,#000 74%,transparent 100%);mask-image:linear-gradient(to bottom,#000 74%,transparent 100%)}
+.pblur span:nth-child(2){-webkit-backdrop-filter:blur(1px);backdrop-filter:blur(1px);-webkit-mask-image:linear-gradient(to bottom,#000 58%,transparent 84%);mask-image:linear-gradient(to bottom,#000 58%,transparent 84%)}
+.pblur span:nth-child(3){-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);-webkit-mask-image:linear-gradient(to bottom,#000 42%,transparent 68%);mask-image:linear-gradient(to bottom,#000 42%,transparent 68%)}
+.pblur span:nth-child(4){-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);-webkit-mask-image:linear-gradient(to bottom,#000 26%,transparent 52%);mask-image:linear-gradient(to bottom,#000 26%,transparent 52%)}
+.pblur span:nth-child(5){-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);-webkit-mask-image:linear-gradient(to bottom,#000 10%,transparent 36%);mask-image:linear-gradient(to bottom,#000 10%,transparent 36%)}
+.pblur span:nth-child(6){-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);-webkit-mask-image:linear-gradient(to bottom,#000 0%,transparent 20%);mask-image:linear-gradient(to bottom,#000 0%,transparent 20%)}
+.hdr-in{position:relative;z-index:1}
 .hdr-in{
   max-width:1240px;
   margin:0 auto;
@@ -159,7 +185,21 @@ header{
   place-items:center;
   font-size:16px;
 }
-nav{display:flex;gap:4px;flex-wrap:wrap}
+nav{
+  display:flex;
+  gap:4px;
+  flex-wrap:wrap;
+  position:relative;
+  isolation:isolate;
+  padding:3px;
+  border-radius:99px;
+  background:var(--bg-soft);
+  border:1px solid var(--glass-bd);
+  box-shadow:inset 0 1px 2px rgba(20,36,26,.08);
+  touch-action:pan-y;
+  -webkit-user-select:none;
+  user-select:none;
+}
 button,select,input{font:inherit;color:inherit}
 nav button{
   background:none;
@@ -168,15 +208,73 @@ nav button{
   border-radius:99px;
   cursor:pointer;
   color:var(--mut);
-  font-weight:500;
+  font-weight:550;
   transition:background .2s ease,color .2s ease;
 }
 nav button:hover{background:var(--bg-soft);color:var(--tx)}
-nav button.on{
-  background:var(--ac);
+nav button.on{color:var(--mut)}
+
+/* Pill kaca (liquid glass) yang menyorot menu aktif, bisa digeser */
+.nav-glass{
+  position:absolute;
+  left:0;top:0;
+  z-index:2;
+  border-radius:99px;
+  overflow:hidden;
+  pointer-events:none;
+  background:linear-gradient(165deg,color-mix(in srgb,var(--ac) 90%,#fff) 0%,var(--ac) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.40),inset 0 -2px 6px rgba(0,0,0,.18),0 4px 14px rgba(31,107,63,.30);
+  transition:
+    transform .6s cubic-bezier(.3,1.45,.5,1),
+    width .5s cubic-bezier(.3,1.45,.5,1),
+    height .3s ease,
+    scale .35s cubic-bezier(.3,1.4,.5,1),
+    background .35s ease,
+    box-shadow .35s ease;
+  will-change:transform,width;
+}
+.nav-glass::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  background:linear-gradient(180deg,rgba(255,255,255,.38) 0%,rgba(255,255,255,0) 48%);
+  pointer-events:none;
+}
+.nav-glass.no-anim{transition:none!important}
+/* Saat bergerak atau digeser: pill jadi bening seperti lensa kaca dan sedikit membesar */
+.nav-glass.moving,
+.nav-glass.drag{
+  background:linear-gradient(165deg,color-mix(in srgb,var(--ac) 58%,rgba(255,255,255,.55)),color-mix(in srgb,var(--ac) 74%,transparent));
+  -webkit-backdrop-filter:blur(5px) saturate(1.8);
+  backdrop-filter:blur(5px) saturate(1.8);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset 0 3px 9px rgba(255,255,255,.45),inset 0 -4px 9px rgba(0,0,0,.14),0 12px 28px rgba(31,107,63,.38);
+}
+.nav-glass.drag{scale:1.1 1.1;transition:width .25s ease,height .25s ease,scale .35s cubic-bezier(.3,1.4,.5,1),background .35s ease,box-shadow .35s ease}
+/* Salinan label berwarna putih di dalam pill; ikut tergeser sehingga teks berubah warna mengikuti pill */
+.nav-hl{
+  position:absolute;
+  left:0;top:0;
+  box-sizing:border-box;
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px;
+  padding:3px;
+  pointer-events:none;
+  transition:transform .6s cubic-bezier(.3,1.45,.5,1);
+}
+.nav-glass.no-anim .nav-hl{transition:none!important}
+.nav-glass.drag .nav-hl{transition:none}
+.nav-hl span{
+  padding:7px 15px;
+  border:1px solid transparent;
+  border-radius:99px;
   color:#fff;
-  font-weight:600;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 4px 12px rgba(31,107,63,.28);
+  font-weight:550;
+  white-space:nowrap;
+}
+@media (prefers-reduced-motion:reduce){
+  .nav-glass,.nav-hl{transition:none!important}
 }
 
 main{max-width:1240px;margin:0 auto;padding:22px 18px 48px}
@@ -557,6 +655,7 @@ th,td{border-bottom-color:var(--solid-bd)}
 <body>
 
 <header>
+  <div class="pblur" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
   <div class="hdr-in">
     <div class="brand">
       <div class="brand-ic">🌱</div>
@@ -2279,10 +2378,119 @@ const NAV=[
   ['hasil','Hasil Simulasi']
 ];
 
+/* ===== NAVIGASI: PILL KACA (LIQUID GLASS) YANG BISA DIGESER ===== */
+const navEl=$('nav');
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let NG=null,NH=null,GX=null,navDrag=null,navSuppress=false;
+
+function buildNav(){
+  navEl.innerHTML=
+    `<div class="nav-glass" aria-hidden="true"><div class="nav-hl">${NAV.map(([k,l])=>`<span>${l}</span>`).join('')}</div></div>`+
+    NAV.map(([k,l])=>`<button type="button" data-go="${k}">${l}</button>`).join('');
+  NG=navEl.querySelector('.nav-glass');
+  NH=navEl.querySelector('.nav-hl');
+  GX=null;
+}
+const navBtns=()=>[...navEl.querySelectorAll('button[data-go]')];
+
+/* mode: 'snap' = langsung tanpa animasi, 'move' = meluncur dengan efek cair, 'drag' = mengikuti jari/kursor */
+function placeGlass(x,y,w,h,mode){
+  if(mode==='snap') NG.classList.add('no-anim');
+  NG.style.width=w+'px';
+  NG.style.height=h+'px';
+  NG.style.transform=`translate(${x}px,${y}px)`;
+  NH.style.width=navEl.clientWidth+'px';
+  NH.style.transform=`translate(${-x}px,${-y}px)`;
+  if(mode==='snap'){void NG.offsetWidth;NG.classList.remove('no-anim');}
+  if(mode==='move'&&GX!=null&&!reduceMotion){
+    const d=Math.abs(x-GX);
+    if(d>2){
+      NG.classList.add('moving');
+      clearTimeout(NG._t);
+      NG._t=setTimeout(()=>NG.classList.remove('moving'),650);
+      if(NG.animate) NG.animate(
+        [{scale:'1 1'},{scale:`${1+Math.min(.42,d/450)} ${1-Math.min(.12,d/1800)}`,offset:.38},{scale:'1 1'}],
+        {duration:620,easing:'cubic-bezier(.3,.8,.4,1)'});
+    }
+  }
+  GX=x;
+}
+
+function syncNav(v){
+  if(!navEl.querySelector('.nav-glass')) buildNav();
+  const first=GX==null;
+  navBtns().forEach(b=>{
+    const on=b.dataset.go===v;
+    b.classList.toggle('on',on);
+    if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+  });
+  const b=navBtns().find(x=>x.dataset.go===v);
+  if(b) placeGlass(b.offsetLeft,b.offsetTop,b.offsetWidth,b.offsetHeight,first?'snap':'move');
+}
+function navResync(){
+  const b=navBtns().find(x=>x.classList.contains('on'));
+  if(b&&NG) placeGlass(b.offsetLeft,b.offsetTop,b.offsetWidth,b.offsetHeight,'snap');
+}
+addEventListener('resize',navResync);
+addEventListener('load',navResync);
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(navResync);
+
+function navGoTo(t){
+  if(view==='simulasi'&&t==='hasil') reg='SIM';
+  go(t);
+  scrollTo(0,0);
+}
+
+/* Geser pill dengan mouse atau jari; halaman berpindah saat dilepas */
+navEl.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'&&e.button!==0) return;
+  const rows=new Set(navBtns().map(b=>b.offsetTop));
+  navDrag={x0:e.clientX,id:e.pointerId,on:false,ok:rows.size===1,target:null};
+});
+navEl.addEventListener('pointermove',e=>{
+  const s=navDrag;
+  if(!s||!s.ok||e.pointerId!==s.id) return;
+  if(!s.on){
+    if(Math.abs(e.clientX-s.x0)<6) return;
+    s.on=true;
+    try{navEl.setPointerCapture(e.pointerId)}catch(_){}
+    NG.classList.add('drag');
+  }
+  const bs=navBtns(),px=e.clientX-navEl.getBoundingClientRect().left;
+  const mid=b=>b.offsetLeft+b.offsetWidth/2;
+  const best=bs.reduce((a,b)=>Math.abs(px-mid(b))<Math.abs(px-mid(a))?b:a);
+  const last=bs[bs.length-1];
+  const x=Math.max(bs[0].offsetLeft,Math.min(last.offsetLeft+last.offsetWidth-best.offsetWidth,px-best.offsetWidth/2));
+  s.target=best.dataset.go;
+  placeGlass(x,best.offsetTop,best.offsetWidth,best.offsetHeight,'drag');
+});
+function navEnd(){
+  const s=navDrag;
+  navDrag=null;
+  if(!s||!s.on) return;
+  NG.classList.remove('drag');
+  navSuppress=true;
+  setTimeout(()=>{navSuppress=false},80);
+  if(s.target&&s.target!==view) navGoTo(s.target); else syncNav(view);
+}
+navEl.addEventListener('pointerup',navEnd);
+navEl.addEventListener('pointercancel',navEnd);
+/* Setelah digeser, abaikan klik susulan agar tidak memicu menu di bawah kursor */
+navEl.addEventListener('click',e=>{if(navSuppress){e.stopPropagation();e.preventDefault();}},true);
+/* Panah kiri/kanan untuk pengguna keyboard */
+navEl.addEventListener('keydown',e=>{
+  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight') return;
+  const j=NAV.findIndex(n=>n[0]===view)+(e.key==='ArrowRight'?1:-1);
+  if(j<0||j>=NAV.length) return;
+  e.preventDefault();
+  navGoTo(NAV[j][0]);
+  navBtns()[j].focus();
+});
+
 function go(v){
   view=v;
   document.querySelectorAll('.view').forEach(el=>el.classList.toggle('on',el.id==='v-'+v));
-  $('nav').innerHTML=NAV.map(([k,l])=>`<button class="${k===v?'on':''}" data-go="${k}">${l}</button>`).join('');
+  syncNav(v);
   ({home,simulasi,hasil,upload:upl})[v]();
   try{location.hash=v}catch(e){}
 }
